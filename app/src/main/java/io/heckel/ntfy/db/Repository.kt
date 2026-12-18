@@ -12,6 +12,7 @@ import androidx.lifecycle.MediatorLiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.asLiveData
 import androidx.lifecycle.map
+import io.heckel.ntfy.BuildConfig
 import io.heckel.ntfy.msg.ApiService
 import io.heckel.ntfy.util.Log
 import io.heckel.ntfy.util.PRIORITY_HIGH
@@ -321,6 +322,28 @@ class Repository(private val sharedPrefs: SharedPreferences, database: Database)
     fun setCardQuickActions(enabled: Boolean) {
         sharedPrefs.edit {
             putBoolean(SHARED_PREFS_CARD_QUICK_ACTIONS, enabled)
+        }
+    }
+
+    fun getDndOverrideEnabled(): Boolean {
+        return sharedPrefs.getBoolean(SHARED_PREFS_DND_OVERRIDE, false)
+    }
+
+    fun setDndOverrideEnabled(enabled: Boolean) {
+        sharedPrefs.edit {
+            putBoolean(SHARED_PREFS_DND_OVERRIDE, enabled)
+        }
+    }
+
+    // Without Firebase there is no push fallback: every subscription must use the WebSocket service.
+    // Runs once, so subscriptions created earlier with instant delivery off become instant too.
+    fun migrateInstantDeliveryWithoutFirebase() {
+        if (BuildConfig.FIREBASE_AVAILABLE || sharedPrefs.getBoolean(SHARED_PREFS_INSTANT_MIGRATION_DONE, false)) {
+            return
+        }
+        subscriptionDao.enableInstantForAll()
+        sharedPrefs.edit {
+            putBoolean(SHARED_PREFS_INSTANT_MIGRATION_DONE, true)
         }
     }
 
@@ -833,6 +856,8 @@ class Repository(private val sharedPrefs: SharedPreferences, database: Database)
         const val SHARED_PREFS_TIME_FORMAT = "TimeFormat"
         const val SHARED_PREFS_CARD_QUICK_ACTIONS = "CardQuickActions"
         const val SHARED_PREFS_AUTO_CLEAR_ON_OPEN = "AutoClearOnOpen"
+        const val SHARED_PREFS_DND_OVERRIDE = "DndOverride"
+        const val SHARED_PREFS_INSTANT_MIGRATION_DONE = "InstantMigrationWithoutFirebaseDone"
 
         const val ACTIVE_FEED_LIMIT = 50
         const val WAKE_DURATION_DEFAULT_SECONDS = 10

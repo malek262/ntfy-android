@@ -23,7 +23,10 @@ object Design {
 
     @ColorInt fun background(context: Context): Int = color(context, R.color.exec_background)
     @ColorInt fun surface(context: Context): Int = color(context, R.color.exec_surface)
+    @ColorInt fun surfaceLow(context: Context): Int = color(context, R.color.exec_surface_low)
     @ColorInt fun surfaceNested(context: Context): Int = color(context, R.color.exec_surface_nested)
+    @ColorInt fun surfaceHigh(context: Context): Int = color(context, R.color.exec_surface_high)
+    @ColorInt fun surfaceHighest(context: Context): Int = color(context, R.color.exec_surface_highest)
     @ColorInt fun border(context: Context): Int = color(context, R.color.exec_border)
     @ColorInt fun textPrimary(context: Context): Int = color(context, R.color.exec_text_primary)
     @ColorInt fun textSecondary(context: Context): Int = color(context, R.color.exec_text_secondary)
@@ -37,6 +40,7 @@ object Design {
     @ColorInt fun accentBright(context: Context): Int = color(context, R.color.exec_accent_bright)
     @ColorInt fun accentContainer(context: Context): Int = color(context, R.color.exec_accent_container)
     @ColorInt fun accentOnContainer(context: Context): Int = color(context, R.color.exec_accent_on_container)
+    @ColorInt fun accentDim(context: Context): Int = color(context, R.color.exec_accent_dim)
     @ColorInt fun danger(context: Context): Int = color(context, R.color.exec_danger)
     @ColorInt fun warning(context: Context): Int = color(context, R.color.exec_warning)
 
@@ -45,8 +49,14 @@ object Design {
         PRIORITY_MAX -> color(context, R.color.exec_priority_urgent)
         PRIORITY_HIGH -> color(context, R.color.exec_priority_high)
         PRIORITY_DEFAULT -> color(context, R.color.exec_priority_default)
-        else -> color(context, R.color.exec_priority_low)
+        2 -> color(context, R.color.exec_priority_low)
+        else -> color(context, R.color.exec_priority_min)
     }
+
+    @ColorInt fun priorityUrgentContainer(context: Context): Int = color(context, R.color.exec_priority_urgent_container)
+    @ColorInt fun priorityUrgentOn(context: Context): Int = color(context, R.color.exec_priority_urgent_on)
+    @ColorInt fun priorityUrgentBorder(context: Context): Int = color(context, R.color.exec_priority_urgent_border)
+    @ColorInt fun priorityHighContainer(context: Context): Int = color(context, R.color.exec_priority_high_container)
 
     fun priorityLabel(context: Context, priority: Int): String = context.getString(
         when (priority) {

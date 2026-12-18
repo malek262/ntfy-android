@@ -1,43 +1,51 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Executive dark design tokens (see ui/Design.kt). Neutral blacks and grays with a green accent:
-     no blue or purple tint anywhere. Kept separate from the Material theme colors so the
-     redesign can be reasoned about on its own. -->
+<!-- Design tokens of the ntfy client redesign (stitch_ntfy_client_ui_redesign/ntfy_design_system.md).
+     Neutral, slightly green-tinted darks with an emerald accent. No blue or purple. -->
 <resources>
     <!-- Surfaces & lines -->
-    <color name="exec_background">#0A0A0A</color>
-    <color name="exec_surface">#151515</color>
-    <color name="exec_surface_nested">#1E1E1E</color>
-    <color name="exec_border">#2A2A2A</color>
-    <color name="exec_border_strong">#3A3A3A</color>
-    <color name="exec_divider">#1C1C1C</color>
+    <color name="exec_background">#0D0F0E</color>
+    <color name="exec_surface">#121413</color>
+    <color name="exec_surface_low">#1A1C1B</color>
+    <color name="exec_surface_nested">#1E201F</color>
+    <color name="exec_surface_high">#282A29</color>
+    <color name="exec_surface_highest">#333534</color>
+    <color name="exec_border">#3C4A42</color>
+    <color name="exec_border_strong">#8A938C</color>
+    <color name="exec_divider">#2B3530</color>
 
     <!-- Text -->
-    <color name="exec_text_primary">#ECECEC</color>
-    <color name="exec_text_secondary">#A3A3A3</color>
-    <color name="exec_text_metadata">#737373</color>
-    <color name="exec_text_on_accent">#FFFFFF</color>
+    <color name="exec_text_primary">#E2E3E0</color>
+    <color name="exec_text_secondary">#C0C9C1</color>
+    <color name="exec_text_metadata">#8A938C</color>
+    <color name="exec_text_on_accent">#00422B</color>
 
-    <!-- Accent (green) -->
-    <color name="exec_accent">#10A37F</color>
-    <color name="exec_accent_bright">#34D399</color>
-    <color name="exec_accent_container">#0F2A20</color>
-    <color name="exec_accent_on_container">#6EE7B7</color>
+    <!-- Accent (emerald) -->
+    <color name="exec_accent">#10B981</color>
+    <color name="exec_accent_bright">#4EDEA3</color>
+    <color name="exec_accent_container">#184434</color>
+    <color name="exec_accent_on_container">#4EDEA3</color>
+    <color name="exec_accent_dim">#003828</color>
 
     <!-- Semantic priority accents -->
-    <color name="exec_priority_urgent">#EF4444</color>
-    <color name="exec_priority_high">#F59E0B</color>
-    <color name="exec_priority_default">#22C55E</color>
-    <color name="exec_priority_low">#525252</color>
+    <color name="exec_priority_urgent">#DC2626</color>
+    <color name="exec_priority_urgent_container">#93000A</color>
+    <color name="exec_priority_urgent_on">#FFDAD6</color>
+    <color name="exec_priority_urgent_border">#FFB4AB</color>
+    <color name="exec_priority_high">#FFB871</color>
+    <color name="exec_priority_high_container">#6A3C00</color>
+    <color name="exec_priority_default">#4EDEA3</color>
+    <color name="exec_priority_low">#8A938C</color>
+    <color name="exec_priority_min">#5B5F5D</color>
 
     <!-- Semantic state colors -->
-    <color name="exec_danger">#EF4444</color>
-    <color name="exec_danger_container">#2A1212</color>
-    <color name="exec_warning">#F59E0B</color>
+    <color name="exec_danger">#FFB4AB</color>
+    <color name="exec_danger_container">#93000A</color>
+    <color name="exec_warning">#FFB871</color>
 
     <!-- Curated channel accent palette (muted, dark-mode safe) -->
-    <color name="exec_accent_slate">#A3A3A3</color>
+    <color name="exec_accent_slate">#959996</color>
     <color name="exec_accent_sage">#7FA087</color>
-    <color name="exec_accent_sand">#D4B483</color>
+    <color name="exec_accent_sand">#D9A066</color>
     <color name="exec_accent_clay">#C98B6B</color>
     <color name="exec_accent_terracotta">#C46D5E</color>
     <color name="exec_accent_rose">#C77D8F</color>
@@ -46,5 +54,5 @@
 
     <!-- Translucent fills -->
     <color name="exec_scrim">#B3000000</color>
-    <color name="exec_pill_background">#1E1E1E</color>
+    <color name="exec_pill_background">#1E201F</color>
 </resources>

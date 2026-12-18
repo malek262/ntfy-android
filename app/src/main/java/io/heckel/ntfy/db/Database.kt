@@ -633,6 +633,9 @@ interface SubscriptionDao {
     """)
     fun getLastNotificationId(subscriptionIds: Collection<Long>): String?
 
+    @Query("UPDATE subscription SET instant = 1")
+    fun enableInstantForAll()
+
     @Query("UPDATE subscription SET icon = :icon WHERE id = :subscriptionId")
     fun updateSubscriptionIcon(subscriptionId: Long, icon: String?)
 

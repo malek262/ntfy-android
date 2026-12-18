@@ -28,6 +28,11 @@ class Application : Application() {
         // Dark-only app: apply night mode before any activity is created
         AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_YES)
         registerNetworkCallback()
+        // Without Firebase every subscription must use instant delivery. The subscription Flow then
+        // re-emits and MainActivity starts the WebSocket service.
+        ioScope.launch {
+            repository.migrateInstantDeliveryWithoutFirebase()
+        }
     }
 
     private fun registerNetworkCallback() {
