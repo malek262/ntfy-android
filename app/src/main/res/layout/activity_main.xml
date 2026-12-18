@@ -444,7 +444,7 @@
                                     android:layout_gravity="center"
                                     android:contentDescription="@null"
                                     android:src="@drawable/home_ic_bolt"
-                                    android:tint="@color/exec_text_on_accent" />
+                                    app:tint="@color/exec_text_on_accent" />
 
                         </FrameLayout>
 
@@ -550,7 +550,7 @@
                                 android:layout_marginStart="14dp"
                                 android:contentDescription="@null"
                                 android:src="@drawable/home_ic_search"
-                                android:tint="@color/exec_text_metadata" />
+                                app:tint="@color/exec_text_metadata" />
 
                         <EditText
                                 android:id="@+id/home_search_input"
@@ -579,7 +579,7 @@
                                 android:contentDescription="@string/home_search_clear_description"
                                 android:focusable="true"
                                 android:src="@drawable/home_ic_close"
-                                android:tint="@color/exec_text_metadata"
+                                app:tint="@color/exec_text_metadata"
                                 android:visibility="gone" />
 
                     </FrameLayout>
