@@ -1,18 +1,20 @@
 package io.heckel.ntfy.ui
 
+import android.animation.Animator
+import android.animation.ObjectAnimator
 import android.app.KeyguardManager
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
+import android.content.res.ColorStateList
 import android.graphics.drawable.GradientDrawable
-import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import android.provider.Settings
 import android.text.util.Linkify
 import android.view.View
 import android.view.WindowManager
-import android.widget.ScrollView
+import android.view.animation.DecelerateInterpolator
+import android.widget.ImageView
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
@@ -22,6 +24,7 @@ import io.heckel.ntfy.db.Repository
 import io.heckel.ntfy.db.Subscription
 import io.heckel.ntfy.db.isMarkdown
 import io.heckel.ntfy.msg.AlertBehavior
+import io.heckel.ntfy.msg.ApiService
 import io.heckel.ntfy.msg.NotificationService
 import io.heckel.ntfy.util.Log
 import io.heckel.ntfy.util.MarkwonFactory
@@ -42,17 +45,19 @@ class FullScreenAlertActivity : AppCompatActivity() {
     private lateinit var repository: Repository
     private lateinit var notificationManager: NotificationManager
     private var notification: Notification? = null
-    private var acting = false // Acknowledge or snooze is in flight; ignore further actions
+    private var subscription: Subscription? = null
+    private var previewMode = false
+    private var acting = false // An action is in flight; ignore further actions
+    private val animators = mutableListOf<Animator>()
 
-    private lateinit var card: View
-    private lateinit var priorityBar: View
     private lateinit var channelName: TextView
-    private lateinit var priorityPill: TextView
-    private lateinit var timestamp: TextView
     private lateinit var titleView: TextView
-    private lateinit var messageScroll: ScrollView
     private lateinit var message: TextView
-    private lateinit var allowFullScreenButton: TextView
+    private lateinit var meta: TextView
+    private lateinit var bypassIcon: ImageView
+    private lateinit var bypassText: TextView
+    private lateinit var soundIcon: ImageView
+    private lateinit var soundText: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -73,21 +78,20 @@ class FullScreenAlertActivity : AppCompatActivity() {
         repository = Repository.getInstance(applicationContext)
         notificationManager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
 
-        card = findViewById(R.id.alert_card)
-        priorityBar = findViewById(R.id.alert_priority_bar)
         channelName = findViewById(R.id.alert_channel_name)
-        priorityPill = findViewById(R.id.alert_priority_pill)
-        timestamp = findViewById(R.id.alert_timestamp)
         titleView = findViewById(R.id.alert_title)
-        messageScroll = findViewById(R.id.alert_message_scroll)
         message = findViewById(R.id.alert_message)
-        allowFullScreenButton = findViewById(R.id.alert_allow_full_screen)
+        meta = findViewById(R.id.alert_meta)
+        bypassIcon = findViewById(R.id.alert_status_bypass_icon)
+        bypassText = findViewById(R.id.alert_status_bypass_text)
+        soundIcon = findViewById(R.id.alert_status_sound_icon)
+        soundText = findViewById(R.id.alert_status_sound_text)
 
-        styleCard()
+        styleGlow()
+        startAnimations()
 
-        findViewById<View>(R.id.alert_acknowledge).setOnClickListener { act { InboxActions.acknowledge(applicationContext, repository, it) } }
-        findViewById<View>(R.id.alert_snooze).setOnClickListener { act { InboxActions.snooze(applicationContext, repository, it, SNOOZE_MINUTES) } }
-        allowFullScreenButton.setOnClickListener { openFullScreenIntentSettings() }
+        findViewById<View>(R.id.alert_silence).setOnClickListener { silence() }
+        findViewById<View>(R.id.alert_acknowledge).setOnClickListener { acknowledge() }
 
         load()
     }
@@ -95,15 +99,31 @@ class FullScreenAlertActivity : AppCompatActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        acting = false
         load()
     }
 
     override fun onResume() {
         super.onResume()
-        updateFullScreenPermissionButton()
+        updateStatusRows(subscription)
+    }
+
+    override fun onDestroy() {
+        animators.forEach { it.cancel() }
+        animators.clear()
+        super.onDestroy()
     }
 
     private fun load() {
+        if (intent.getBooleanExtra(EXTRA_TEST, false)) {
+            previewMode = true
+            val sample = previewNotification()
+            notification = sample
+            subscription = null
+            bind(sample, null)
+            return
+        }
+        previewMode = false
         val notificationId = intent.getStringExtra(NotificationService.EXTRA_NOTIFICATION_ID)
         if (notificationId.isNullOrEmpty()) {
             Log.d(TAG, "No notification ID in intent, closing alert")
@@ -128,21 +148,20 @@ class FullScreenAlertActivity : AppCompatActivity() {
                 return@launch
             }
             notification = n
+            subscription = s
             bind(n, s)
         }
     }
 
-    private fun bind(notification: Notification, subscription: Subscription) {
+    private fun bind(notification: Notification, subscription: Subscription?) {
         val context = this
-        val appBaseUrl = getString(R.string.app_base_url)
         val priority = AlertBehavior.normalizePriority(notification.priority)
-        val priorityColor = Design.priorityColor(context, priority)
 
-        priorityBar.background.setTint(priorityColor)
-        priorityPill.text = Design.priorityLabel(context, priority)
-        priorityPill.setTextColor(priorityColor)
-        channelName.text = displayName(appBaseUrl, subscription)
-        timestamp.text = Design.formatExact(context, notification.timestamp)
+        channelName.text = if (subscription == null) {
+            getString(R.string.alert_preview_channel)
+        } else {
+            displayName(getString(R.string.app_base_url), subscription)
+        }
         titleView.text = notification.title
         titleView.visibility = if (notification.title.isEmpty()) View.GONE else View.VISIBLE
 
@@ -155,65 +174,185 @@ class FullScreenAlertActivity : AppCompatActivity() {
             message.text = body
             message.movementMethod = BetterLinkMovementMethod.getInstance()
         }
-        capMessageHeight()
 
-        updateFullScreenPermissionButton()
+        val priorityLabel = Design.priorityLabel(context, priority).uppercase()
+        val time = Design.formatExact(context, notification.timestamp)
+        meta.text = getString(
+            if (previewMode) R.string.alert_meta_preview_format else R.string.alert_meta_format,
+            priority,
+            priorityLabel,
+            time
+        )
+
+        updateStatusRows(subscription)
     }
 
-    // The message area scrolls on its own; cap it so the actions always stay reachable
-    private fun capMessageHeight() {
-        val maxHeight = (resources.displayMetrics.heightPixels * MESSAGE_MAX_HEIGHT_FRACTION).toInt()
-        message.post {
-            if (message.height > maxHeight) {
-                messageScroll.layoutParams = messageScroll.layoutParams.apply { height = maxHeight }
-                messageScroll.requestLayout()
-            }
+    private fun updateStatusRows(subscription: Subscription?) {
+        val bypassAvailable = Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE ||
+                notificationManager.canUseFullScreenIntent()
+        if (bypassAvailable) {
+            bypassIcon.setImageResource(R.drawable.alert_ic_lock_open)
+            bypassIcon.imageTintList = ColorStateList.valueOf(Design.textSecondary(this))
+            bypassText.setText(R.string.alert_status_lockscreen_active)
+        } else {
+            bypassIcon.setImageResource(R.drawable.alert_ic_warning)
+            bypassIcon.imageTintList = ColorStateList.valueOf(Design.warning(this))
+            bypassText.setText(R.string.alert_status_lockscreen_unavailable)
         }
+
+        val insistent = repository.getInsistentMaxPriorityEnabled() ||
+                subscription?.insistent == Repository.INSISTENT_MAX_PRIORITY_ENABLED
+        soundIcon.setImageResource(R.drawable.alert_ic_graphic_eq)
+        soundIcon.imageTintList = ColorStateList.valueOf(Design.textSecondary(this))
+        soundText.setText(if (insistent) R.string.alert_status_loop_sounding else R.string.alert_status_single_sound)
     }
 
-    private fun styleCard() {
-        card.background = GradientDrawable().apply {
-            cornerRadius = Design.dp(this@FullScreenAlertActivity, CARD_RADIUS_DP).toFloat()
-            setColor(Design.surface(this@FullScreenAlertActivity))
-            setStroke(Design.dp(this@FullScreenAlertActivity, CARD_STROKE_DP), Design.border(this@FullScreenAlertActivity))
-        }
-    }
-
-    private fun act(action: suspend (Notification) -> Unit) {
-        val notification = this.notification ?: return
+    // Silence: stop the sound and drop the system notification, the message itself stays untouched
+    private fun silence() {
         if (acting) return
         acting = true
+        val notification = this.notification
+        if (previewMode || notification == null) {
+            finish()
+            return
+        }
         lifecycleScope.launch {
             try {
-                withContext(Dispatchers.IO) { action(notification) }
+                withContext(Dispatchers.IO) {
+                    InboxActions.stopAlertSound(applicationContext)
+                    NotificationService(applicationContext).cancel(notification)
+                }
             } catch (e: Exception) {
-                Log.w(TAG, "Unable to perform alert action: ${e.message}")
+                Log.w(TAG, "Unable to silence the alert: ${e.message}")
             }
             finish()
         }
     }
 
-    private fun updateFullScreenPermissionButton() {
-        val needsPermission = Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE &&
-                !notificationManager.canUseFullScreenIntent()
-        allowFullScreenButton.visibility = if (needsPermission) View.VISIBLE else View.GONE
+    // Acknowledge: mark as read, move the message to history and stop the sound
+    private fun acknowledge() {
+        if (acting) return
+        acting = true
+        val notification = this.notification
+        if (previewMode || notification == null) {
+            finish()
+            return
+        }
+        lifecycleScope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    InboxActions.acknowledge(applicationContext, repository, notification)
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "Unable to acknowledge the alert: ${e.message}")
+            }
+            finish()
+        }
     }
 
-    private fun openFullScreenIntentSettings() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return
-        try {
-            val intent = Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:$packageName"))
-            startActivity(intent)
-        } catch (e: Exception) {
-            Log.w(TAG, "Unable to open full-screen intent settings: ${e.message}")
+    private fun previewNotification() = Notification(
+        id = PREVIEW_NOTIFICATION_ID,
+        subscriptionId = 0L,
+        timestamp = System.currentTimeMillis() / 1000,
+        sequenceId = "",
+        title = getString(R.string.alert_preview_title),
+        message = getString(R.string.alert_preview_message),
+        contentType = "",
+        encoding = "",
+        notificationId = 0,
+        priority = 5,
+        tags = "",
+        click = "",
+        icon = null,
+        actions = null,
+        attachment = null,
+        deleted = false,
+        isRead = false,
+        readAt = 0L,
+        isAcknowledged = false,
+        isArchived = false,
+        snoozedUntil = 0L,
+        event = ApiService.EVENT_MESSAGE
+    )
+
+    private fun styleGlow() {
+        val glow = findViewById<View>(R.id.alert_glow)
+        val base = Design.priorityUrgentContainer(this) and 0x00FFFFFF
+        val start = base or (GLOW_ALPHA shl 24)
+        glow.background = GradientDrawable(
+            GradientDrawable.Orientation.TL_BR,
+            intArrayOf(start, base)
+        ).apply {
+            gradientType = GradientDrawable.RADIAL_GRADIENT
+            gradientRadius = Design.dp(this@FullScreenAlertActivity, GLOW_RADIUS_DP).toFloat()
+        }
+    }
+
+    private fun startAnimations() {
+        animators += pulseRing(findViewById(R.id.alert_ring_middle), RING_MIDDLE_SCALE, RING_MIDDLE_ALPHA, 0L)
+        animators += pulseRing(findViewById(R.id.alert_ring_outer), RING_OUTER_SCALE, RING_OUTER_ALPHA, RING_OUTER_DELAY_MS)
+        animators += ObjectAnimator.ofFloat(findViewById<View>(R.id.alert_bell), View.ROTATION, -BELL_SHAKE_DEGREES, BELL_SHAKE_DEGREES, 0f).apply {
+            duration = BELL_SHAKE_DURATION_MS
+            startDelay = BELL_SHAKE_PERIOD_MS - BELL_SHAKE_DURATION_MS
+            repeatCount = ObjectAnimator.INFINITE
+        }
+        animators += pulseHalo(findViewById(R.id.alert_silence_halo))
+        animators += pulseHalo(findViewById(R.id.alert_acknowledge_halo))
+        animators.forEach { it.start() }
+    }
+
+    private fun pulseRing(view: View, toScale: Float, fromAlpha: Float, delay: Long): List<Animator> {
+        view.alpha = fromAlpha
+        return listOf(
+            ObjectAnimator.ofFloat(view, View.SCALE_X, 1f, toScale),
+            ObjectAnimator.ofFloat(view, View.SCALE_Y, 1f, toScale),
+            ObjectAnimator.ofFloat(view, View.ALPHA, fromAlpha, 0f)
+        ).map {
+            it.duration = RING_PERIOD_MS
+            it.startDelay = delay
+            it.repeatCount = ObjectAnimator.INFINITE
+            it.interpolator = DecelerateInterpolator()
+            it
+        }
+    }
+
+    private fun pulseHalo(view: View): List<Animator> {
+        view.alpha = HALO_ALPHA
+        return listOf(
+            ObjectAnimator.ofFloat(view, View.ALPHA, HALO_ALPHA, 0f),
+            ObjectAnimator.ofFloat(view, View.SCALE_X, 1f, HALO_SCALE),
+            ObjectAnimator.ofFloat(view, View.SCALE_Y, 1f, HALO_SCALE)
+        ).map {
+            it.duration = HALO_HALF_PERIOD_MS
+            it.repeatCount = ObjectAnimator.INFINITE
+            it.repeatMode = ObjectAnimator.REVERSE
+            it
         }
     }
 
     companion object {
         private const val TAG = "NtfyFullScreenAlert"
-        private const val SNOOZE_MINUTES = 15
-        private const val CARD_RADIUS_DP = 16
-        private const val CARD_STROKE_DP = 1
-        private const val MESSAGE_MAX_HEIGHT_FRACTION = 0.4f
+
+        // Preview mode: no database access, no notification or message changes
+        const val EXTRA_TEST = "io.heckel.ntfy.EXTRA_TEST"
+        private const val PREVIEW_NOTIFICATION_ID = "preview"
+
+        private const val GLOW_ALPHA = 51 // ~20%
+        private const val GLOW_RADIUS_DP = 180
+
+        private const val RING_PERIOD_MS = 2400L
+        private const val RING_MIDDLE_SCALE = 1.25f
+        private const val RING_MIDDLE_ALPHA = 0.5f
+        private const val RING_OUTER_SCALE = 1.5f
+        private const val RING_OUTER_ALPHA = 0.35f
+        private const val RING_OUTER_DELAY_MS = 400L
+
+        private const val BELL_SHAKE_DEGREES = 12f
+        private const val BELL_SHAKE_DURATION_MS = 600L
+        private const val BELL_SHAKE_PERIOD_MS = 2400L
+
+        private const val HALO_ALPHA = 0.6f
+        private const val HALO_SCALE = 1.08f
+        private const val HALO_HALF_PERIOD_MS = 800L // One direction; reversed for a 1.6s cycle
     }
 }

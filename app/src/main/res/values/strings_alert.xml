@@ -1,7 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Strings of the full-screen alert takeover (ui/FullScreenAlertActivity.kt) -->
 <resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
-    <string name="alert_action_acknowledge_dismiss">Acknowledge &amp; Dismiss</string>
-    <string name="alert_action_snooze_15">Snooze (15 min)</string>
-    <string name="alert_action_allow_full_screen">Allow full-screen alerts</string>
+    <string name="alert_meta_format">PRIORITY %1$d • %2$s • %3$s</string>
+    <string name="alert_meta_preview_format">PREVIEW • PRIORITY %1$d • %2$s • %3$s</string>
+
+    <string name="alert_status_full_screen_takeover">Full-screen takeover</string>
+    <string name="alert_status_lockscreen_active">Lockscreen bypass active</string>
+    <string name="alert_status_lockscreen_unavailable">Lockscreen bypass unavailable</string>
+    <string name="alert_status_loop_sounding">Critical loop sounding</string>
+    <string name="alert_status_single_sound">Single alert sound</string>
+
+    <string name="alert_action_silence">Silence</string>
+    <string name="alert_action_acknowledge">Acknowledge</string>
+
+    <string name="alert_preview_channel">testtesttest</string>
+    <string name="alert_preview_title">Urgent test alert</string>
+    <string name="alert_preview_message">This is a preview of the urgent full-screen takeover. No data is changed.</string>
 </resources>
