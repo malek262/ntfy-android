@@ -5,5 +5,4 @@
     android:layout_height="wrap_content"
     android:layout_marginBottom="12dp"
     android:orientation="vertical"
-    android:padding="16dp"
-    android:background="@color/exec_surface" />
+    android:padding="16dp" />

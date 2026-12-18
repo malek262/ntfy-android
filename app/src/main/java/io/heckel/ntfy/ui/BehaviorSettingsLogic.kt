@@ -55,6 +55,16 @@ object BehaviorSettingsLogic {
         return options.minByOrNull { abs(it - seconds) } ?: seconds
     }
 
+    /** Index of the segment matching a stored duration, or [NO_SEGMENT] when nothing matches. */
+    fun wakeDurationSegmentIndex(seconds: Int, options: List<Int> = WAKE_DURATION_OPTIONS_SECONDS): Int {
+        val index = options.indexOf(normalizeWakeDuration(seconds, options))
+        return if (index >= 0) index else NO_SEGMENT
+    }
+
+    /** Number of Android permissions that are granted, out of the three chips on the screen. */
+    fun readyPermissionCount(overlay: Boolean, dnd: Boolean, unrestricted: Boolean): Int =
+        listOf(overlay, dnd, unrestricted).count { it }
+
     /** The duration row is only meaningful while "Wake screen on arrival" is on. */
     fun isWakeDurationRowEnabled(wakeScreen: Boolean): Boolean = wakeScreen
 }

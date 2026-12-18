@@ -142,4 +142,37 @@ class BehaviorSettingsLogicTest {
         assertTrue(BehaviorSettingsLogic.isWakeDurationRowEnabled(true))
         assertFalse(BehaviorSettingsLogic.isWakeDurationRowEnabled(false))
     }
+
+    // --- wakeDurationSegmentIndex() ---
+
+    @Test
+    fun supportedDurationsMapToTheirSegment() {
+        assertEquals(0, BehaviorSettingsLogic.wakeDurationSegmentIndex(5))
+        assertEquals(1, BehaviorSettingsLogic.wakeDurationSegmentIndex(10))
+        assertEquals(2, BehaviorSettingsLogic.wakeDurationSegmentIndex(15))
+    }
+
+    @Test
+    fun unsupportedDurationsMapToTheClosestSegment() {
+        assertEquals(0, BehaviorSettingsLogic.wakeDurationSegmentIndex(7))
+        assertEquals(2, BehaviorSettingsLogic.wakeDurationSegmentIndex(60))
+    }
+
+    @Test
+    fun withoutOptionsNoSegmentIsSelected() {
+        assertEquals(
+            BehaviorSettingsLogic.NO_SEGMENT,
+            BehaviorSettingsLogic.wakeDurationSegmentIndex(10, emptyList())
+        )
+    }
+
+    // --- readyPermissionCount() ---
+
+    @Test
+    fun readyPermissionCountCountsGrantedPermissions() {
+        assertEquals(3, BehaviorSettingsLogic.readyPermissionCount(true, true, true))
+        assertEquals(2, BehaviorSettingsLogic.readyPermissionCount(true, false, true))
+        assertEquals(1, BehaviorSettingsLogic.readyPermissionCount(false, false, true))
+        assertEquals(0, BehaviorSettingsLogic.readyPermissionCount(false, false, false))
+    }
 }

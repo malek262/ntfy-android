@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Urgent full-screen alert takeover: bell with expanding rings, message, status card, two actions. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/alert_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -76,7 +77,7 @@
                     android:layout_gravity="center"
                     android:contentDescription="@null"
                     android:src="@drawable/alert_ic_notifications"
-                    android:tint="@android:color/white" />
+                    app:tint="@android:color/white" />
             </FrameLayout>
 
             <TextView
@@ -148,7 +149,7 @@
                         android:layout_height="18dp"
                         android:contentDescription="@null"
                         android:src="@drawable/alert_ic_fullscreen"
-                        android:tint="@color/exec_text_secondary" />
+                        app:tint="@color/exec_text_secondary" />
 
                     <TextView
                         android:layout_width="0dp"
@@ -174,7 +175,7 @@
                         android:layout_height="18dp"
                         android:contentDescription="@null"
                         android:src="@drawable/alert_ic_lock_open"
-                        android:tint="@color/exec_text_secondary" />
+                        app:tint="@color/exec_text_secondary" />
 
                     <TextView
                         android:id="@+id/alert_status_bypass_text"
@@ -201,7 +202,7 @@
                         android:layout_height="18dp"
                         android:contentDescription="@null"
                         android:src="@drawable/alert_ic_graphic_eq"
-                        android:tint="@color/exec_text_secondary" />
+                        app:tint="@color/exec_text_secondary" />
 
                     <TextView
                         android:id="@+id/alert_status_sound_text"
@@ -252,7 +253,7 @@
                         android:layout_height="20dp"
                         android:contentDescription="@null"
                         android:src="@drawable/alert_ic_volume_off"
-                        android:tint="@color/exec_text_primary" />
+                        app:tint="@color/exec_text_primary" />
 
                     <TextView
                         android:layout_width="wrap_content"
@@ -296,7 +297,7 @@
                         android:layout_height="20dp"
                         android:contentDescription="@null"
                         android:src="@drawable/alert_ic_check_circle"
-                        android:tint="@color/exec_text_on_accent" />
+                        app:tint="@color/exec_text_on_accent" />
 
                     <TextView
                         android:layout_width="wrap_content"

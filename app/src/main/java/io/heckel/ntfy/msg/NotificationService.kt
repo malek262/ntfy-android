@@ -462,7 +462,7 @@ class NotificationService(val context: Context) {
                 val channel = NotificationChannel(channelId, context.getString(R.string.common_priority_max_name), NotificationManager.IMPORTANCE_HIGH) // IMPORTANCE_MAX does not exist
                 channel.enableLights(true)
                 channel.enableVibration(true)
-                channel.setBypassDnd(true)
+                channel.setBypassDnd(dndOverrideEnabled())
                 channel.vibrationPattern = longArrayOf(
                     pause, 100, pause, 100, pause, 100,
                     pause, 2000,
@@ -477,6 +477,25 @@ class NotificationService(val context: Context) {
         }
         channel.group = group
         notificationManager.createNotificationChannel(channel)
+    }
+
+    /** The user preference only takes effect once the app holds notification policy access. */
+    private fun dndOverrideEnabled(): Boolean {
+        return repository.getDndOverrideEnabled() && notificationManager.isNotificationPolicyAccessGranted()
+    }
+
+    /**
+     * Applies the "Override Do Not Disturb" preference to the max-priority channels that already
+     * exist (default group and every subscription group).
+     */
+    fun applyDndOverride() {
+        val bypass = dndOverrideEnabled()
+        notificationManager.notificationChannels
+            .filter { it.id.endsWith(GROUP_SUFFIX_PRIORITY_MAX) }
+            .forEach { channel ->
+                channel.setBypassDnd(bypass)
+                notificationManager.createNotificationChannel(channel)
+            }
     }
 
     private fun maybeDeleteNotificationChannel(group: String, priority: Int) {
