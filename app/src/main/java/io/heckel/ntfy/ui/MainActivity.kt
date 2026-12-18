@@ -6,6 +6,7 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.ColorStateList
 import android.net.ConnectivityManager
 import android.net.Network
 import android.os.Build
@@ -32,7 +33,6 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.core.view.updatePadding
 import androidx.core.view.isVisible
 import androidx.lifecycle.lifecycleScope
-import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
@@ -48,6 +48,8 @@ import io.heckel.ntfy.R
 import io.heckel.ntfy.app.Application
 import io.heckel.ntfy.db.ALERT_MODE_USE_GLOBAL
 import io.heckel.ntfy.db.AUTO_CLEAR_USE_GLOBAL
+import io.heckel.ntfy.db.ConnectionDetails
+import io.heckel.ntfy.db.ConnectionState
 import io.heckel.ntfy.db.Notification
 import io.heckel.ntfy.db.Repository
 import io.heckel.ntfy.db.Subscription
@@ -105,8 +107,9 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
     private lateinit var activeCount: TextView
     private lateinit var acknowledgeAllButton: TextView
     private lateinit var activeEmptyView: View
-    private lateinit var viewHistoryButton: TextView
+    private lateinit var channelsCount: TextView
     private lateinit var fab: FloatingActionButton
+    private var statusChipView: View? = null
 
     // Other stuff
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
@@ -114,9 +117,12 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
     private var dispatcher: NotificationDispatcher? = null // Context-dependent
     private var appBaseUrl: String? = null // Context-dependent
 
-    // Latest data, used to render the feed (which needs both subscriptions and notifications)
+    // Latest data, used to render the feed and the channel rows (which need both subscriptions
+    // and notifications)
     private var subscriptions: List<Subscription> = emptyList()
     private var activeNotifications: List<Notification> = emptyList()
+    private var latestNotifications: Map<Long, Notification> = emptyMap()
+    private var connectionDetails: Map<String, ConnectionDetails> = emptyMap()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -144,7 +150,7 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
         toolbar.setNavigationIconTint(toolbarTextColor)
         toolbar.overflowIcon?.setTint(toolbarTextColor)
         setSupportActionBar(toolbar)
-        title = getString(R.string.main_action_bar_title)
+        title = getString(R.string.home_action_bar_title)
         
         // Set system status bar appearance
         WindowInsetsControllerCompat(window, window.decorView).isAppearanceLightStatusBars =
@@ -173,10 +179,11 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
         // Update Home sections based on viewModel (& its datasource/livedata)
         val noEntries: View = findViewById(R.id.main_no_subscriptions)
 
-        // Channel buttons (top)
+        // Channel rows (bottom)
         channelsList = findViewById(R.id.home_channels_list)
-        channelsList.layoutManager = GridLayoutManager(this, 2)
+        channelsList.layoutManager = LinearLayoutManager(this)
         channelsList.isNestedScrollingEnabled = false
+        channelsCount = findViewById(R.id.home_channels_count)
         channelAdapter = HomeChannelAdapter(
             appBaseUrl,
             { subscription -> onSubscriptionItemClick(subscription) },
@@ -184,16 +191,13 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
         )
         channelsList.adapter = channelAdapter
 
-        // "Active notifications" box (main focus)
-        val activeBox: View = findViewById(R.id.home_active_box)
-        activeBox.background = HomeShapes.boxBackground(this)
+        // "Active" notifications (main focus)
         activeList = findViewById(R.id.home_active_list)
         activeList.layoutManager = LinearLayoutManager(this)
         activeList.isNestedScrollingEnabled = false
         activeCount = findViewById(R.id.home_active_count)
         acknowledgeAllButton = findViewById(R.id.home_active_acknowledge_all)
         activeEmptyView = findViewById(R.id.home_active_empty)
-        viewHistoryButton = findViewById(R.id.home_active_view_history)
         feedAdapter = HomeFeedAdapter(
             repository,
             { notification -> MessageReaderSheet.show(supportFragmentManager, notification.id) },
@@ -201,7 +205,6 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
         )
         activeList.adapter = feedAdapter
         acknowledgeAllButton.setOnClickListener { onAcknowledgeAllClick() }
-        viewHistoryButton.setOnClickListener { onViewHistoryClick() }
 
         // Apply window insets to ensure content is not covered by navigation bar
         homeScroll = findViewById(R.id.home_scroll)
@@ -214,7 +217,7 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
         viewModel.list().observe(this) {
             it?.let { subscriptions ->
                 this.subscriptions = subscriptions
-                channelAdapter.submitList(subscriptions)
+                renderChannels()
                 if (subscriptions.isEmpty()) {
                     mainListContainer.visibility = View.GONE
                     noEntries.visibility = View.VISIBLE
@@ -223,6 +226,7 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
                     noEntries.visibility = View.GONE
                 }
                 renderActiveFeed()
+                updateStatusChip()
 
                 // Add scrub terms to log (in case it gets exported)
                 subscriptions.forEach { s ->
@@ -240,6 +244,12 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
         repository.getActiveFeedLiveData().observe(this) { notifications ->
             activeNotifications = notifications ?: emptyList()
             renderActiveFeed()
+        }
+
+        // Newest notification per subscription, for the channel row previews
+        repository.getLatestNotificationsLiveData().observe(this) { notifications ->
+            latestNotifications = notifications?.associateBy { it.subscriptionId } ?: emptyMap()
+            renderChannels()
         }
 
         // Add scrub terms to log (in case it gets exported) // FIXME this should be in Log.getFormatted
@@ -268,7 +278,9 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
 
         // Observe connection details and update menu item visibility
         repository.getConnectionDetailsLiveData().observe(this) { details ->
-            showHideConnectionErrorMenuItem(details)
+            connectionDetails = details ?: emptyMap()
+            showHideConnectionErrorMenuItem(connectionDetails)
+            updateStatusChip()
         }
 
         // Battery banner
@@ -400,15 +412,20 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
     override fun onResume() {
         super.onResume()
         showHideNotificationMenuItems()
-        showHideConnectionErrorMenuItem(repository.getConnectionDetails())
+        connectionDetails = repository.getConnectionDetails()
+        showHideConnectionErrorMenuItem(connectionDetails)
         showHideNoNetworkBanner()
         renderActiveFeed() // Density/quick action preferences may have changed in settings
+        updateStatusChip()
         // Rebind the cards when density, quick action or time format preferences changed in settings
         val signature = listOf(repository.getCardDensity(), repository.getCardQuickActions(), repository.getTimeFormat()).hashCode()
         if (signature != cardPrefsSignature) {
             cardPrefsSignature = signature
             if (this::feedAdapter.isInitialized) {
                 feedAdapter.notifyDataSetChanged()
+            }
+            if (this::channelAdapter.isInitialized) {
+                channelAdapter.notifyDataSetChanged()
             }
         }
     }
@@ -544,6 +561,14 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
         
         showHideNotificationMenuItems()
         showHideConnectionErrorMenuItem(repository.getConnectionDetails())
+
+        // Status chip (delivery state) in the app bar
+        statusChipView = menu.findItem(R.id.main_menu_status)?.actionView?.apply {
+            background = HomeShapes.statusChipBackground(this@MainActivity)
+            findViewById<View>(R.id.home_status_dot).background = HomeShapes.dot()
+        }
+        updateStatusChip()
+
         checkSubscriptionsMuted() // This is done here, because then we know that we've initialized the menu
         return true
     }
@@ -766,6 +791,17 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
         ChannelOptionsSheet.show(supportFragmentManager, subscription.id)
     }
 
+    private fun renderChannels() {
+        if (!this::channelAdapter.isInitialized || !this::channelsCount.isInitialized) {
+            return
+        }
+        val items = subscriptions.mapIndexed { index, subscription ->
+            HomeChannelItem(subscription, latestNotifications[subscription.id], index == subscriptions.lastIndex)
+        }
+        channelAdapter.submitList(items)
+        channelsCount.text = subscriptions.size.toString()
+    }
+
     private fun renderActiveFeed() {
         if (!this::feedAdapter.isInitialized) {
             return
@@ -778,13 +814,28 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
             .map { notification -> HomeFeedItem(notification, namesById[notification.subscriptionId] ?: "") }
         feedAdapter.submitList(items)
 
+        // The feed is capped at ACTIVE_FEED_LIMIT rows, so anything at the cap may be more
         val count = items.size
-        activeCount.text = count.toString()
-        activeCount.isVisible = count > 0
+        activeCount.text = if (count >= Repository.ACTIVE_FEED_LIMIT) "${Repository.ACTIVE_FEED_LIMIT}+" else count.toString()
         acknowledgeAllButton.isVisible = count > 0
         activeList.isVisible = count > 0
         activeEmptyView.isVisible = count == 0
-        viewHistoryButton.isVisible = subscriptions.isNotEmpty()
+    }
+
+    private fun updateStatusChip() {
+        val chip = statusChipView ?: return
+        val dot = chip.findViewById<View>(R.id.home_status_dot)
+        val label = chip.findViewById<TextView>(R.id.home_status_label)
+
+        val instantBaseUrls = subscriptions.filter { it.instant }.map { it.baseUrl }.distinct()
+        val (labelRes, colorRes) = when {
+            instantBaseUrls.isEmpty() -> R.string.home_status_polling to R.color.exec_text_metadata
+            instantBaseUrls.any { connectionDetails[it]?.hasError() == true } -> R.string.home_status_offline to R.color.exec_danger
+            instantBaseUrls.all { connectionDetails[it]?.state == ConnectionState.CONNECTED } -> R.string.home_status_live to R.color.exec_accent_bright
+            else -> R.string.home_status_connecting to R.color.exec_warning
+        }
+        label.setText(labelRes)
+        dot.backgroundTintList = ColorStateList.valueOf(ContextCompat.getColor(this, colorRes))
     }
 
     private fun onAcknowledgeClick(notification: Notification) {
@@ -803,11 +854,6 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
                 Toast.makeText(this@MainActivity, getString(R.string.home_acknowledged_all_toast), Toast.LENGTH_SHORT).show()
             }
         }
-    }
-
-    private fun onViewHistoryClick() {
-        val subscription = subscriptions.maxByOrNull { it.lastActive } ?: return
-        startDetailView(subscription, openHistory = true)
     }
 
     private fun refreshAllSubscriptions() {

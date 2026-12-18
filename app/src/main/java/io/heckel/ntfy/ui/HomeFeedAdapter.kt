@@ -15,8 +15,8 @@ import io.heckel.ntfy.db.Repository
 import io.heckel.ntfy.util.decodeMessage
 
 /**
- * Cards of the "Active notifications" box on the Home screen. One card per unacknowledged
- * notification, newest first (ordering is provided by the repository).
+ * Cards of the "Active" section on the Home screen. One card per unacknowledged notification,
+ * newest first (ordering is provided by the repository).
  */
 class HomeFeedAdapter(
     private val repository: Repository,
@@ -35,7 +35,6 @@ class HomeFeedAdapter(
 
     inner class FeedViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
         private var boundNotificationId: String? = null
-        private val accent: View = itemView.findViewById(R.id.home_feed_accent)
         private val content: View = itemView.findViewById(R.id.home_feed_content)
         private val channel: TextView = itemView.findViewById(R.id.home_feed_channel)
         private val timestamp: TextView = itemView.findViewById(R.id.home_feed_timestamp)
@@ -47,7 +46,8 @@ class HomeFeedAdapter(
         private val open: TextView = itemView.findViewById(R.id.home_feed_open)
 
         init {
-            itemView.background = HomeShapes.cardBackground(itemView.context)
+            acknowledge.background = HomeShapes.acknowledgeBackground(itemView.context)
+            itemView.foreground = HomeShapes.activeCardRipple(itemView.context)
         }
 
         fun bind(item: HomeFeedItem) {
@@ -55,15 +55,25 @@ class HomeFeedAdapter(
             val notification = item.notification
             val compact = repository.getCardDensity() == Repository.CARD_DENSITY_COMPACT
 
+            // Start padding = accent bar width + gap to the content column
             val padding = Design.dp(context, if (compact) 10 else 12)
-            content.setPadding(padding, padding, padding, padding)
+            content.setPadding(
+                Design.dp(context, HomeShapes.ACCENT_BAR_WIDTH_DP + HomeShapes.ACCENT_BAR_GAP_DP),
+                padding,
+                padding,
+                padding
+            )
             (itemView.layoutParams as? RecyclerView.LayoutParams)?.let { params ->
-                params.bottomMargin = Design.dp(context, if (compact) 6 else 8)
+                params.bottomMargin = Design.dp(context, 8)
                 itemView.layoutParams = params
             }
 
-            accent.background = HomeShapes.bar(Design.priorityColor(context, notification.priority))
+            itemView.background = HomeShapes.activeCardBackground(
+                context,
+                Design.priorityColor(context, notification.priority)
+            )
             channel.text = item.channelName
+            channel.isVisible = item.channelName.isNotEmpty()
             timestamp.text = Design.formatTimestamp(context, notification.timestamp)
 
             title.isVisible = notification.title.isNotEmpty()
@@ -83,7 +93,6 @@ class HomeFeedAdapter(
 
             actions.isVisible = repository.getCardQuickActions()
 
-            channel.isVisible = item.channelName.isNotEmpty()
             itemView.setOnClickListener { onOpen(notification) }
             open.setOnClickListener { onOpen(notification) }
             acknowledge.setOnClickListener { onAcknowledge(notification) }

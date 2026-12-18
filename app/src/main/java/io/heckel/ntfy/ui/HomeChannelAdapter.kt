@@ -5,23 +5,25 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
+import androidx.core.content.ContextCompat
 import androidx.core.view.isVisible
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import io.heckel.ntfy.R
 import io.heckel.ntfy.db.Subscription
+import io.heckel.ntfy.util.decodeMessage
 import io.heckel.ntfy.util.displayName
 
 /**
- * Quick-access channel buttons on the Home screen. One tactile button per subscription, nothing
- * but a color dot, the display name and an unread count pill.
+ * Rows of the "Channels" section on the Home screen: accent dot, display name with a preview of
+ * the newest message, its timestamp and the unread count pill.
  */
 class HomeChannelAdapter(
     private val appBaseUrl: String?,
     private val onClick: (Subscription) -> Unit,
     private val onLongClick: (Subscription) -> Unit
-) : ListAdapter<Subscription, HomeChannelAdapter.ChannelViewHolder>(DIFF) {
+) : ListAdapter<HomeChannelItem, HomeChannelAdapter.ChannelViewHolder>(DIFF) {
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ChannelViewHolder {
         val view = LayoutInflater.from(parent.context).inflate(R.layout.item_home_channel, parent, false)
@@ -35,20 +37,40 @@ class HomeChannelAdapter(
     inner class ChannelViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
         private val dot: View = itemView.findViewById(R.id.home_channel_dot)
         private val name: TextView = itemView.findViewById(R.id.home_channel_name)
+        private val preview: TextView = itemView.findViewById(R.id.home_channel_preview)
+        private val time: TextView = itemView.findViewById(R.id.home_channel_time)
         private val count: TextView = itemView.findViewById(R.id.home_channel_count)
+        private val divider: View = itemView.findViewById(R.id.home_channel_divider)
 
         init {
-            itemView.background = HomeShapes.channelBackground(itemView.context)
             dot.background = HomeShapes.dot()
-            count.background = HomeShapes.pillBackground(itemView.context)
+            count.background = HomeShapes.countPillBackground(itemView.context)
         }
 
-        fun bind(subscription: Subscription) {
+        fun bind(item: HomeChannelItem) {
             val context = itemView.context
+            val subscription = item.subscription
+            val latest = item.latest
+
             dot.backgroundTintList = ColorStateList.valueOf(Design.channelAccent(context, subscription.accentColor))
             name.text = displayName(appBaseUrl, subscription)
+
+            if (latest == null) {
+                preview.text = context.getString(R.string.home_channel_no_messages)
+                preview.setTextColor(ContextCompat.getColor(context, R.color.exec_text_metadata))
+                time.isVisible = false
+            } else {
+                preview.text = latest.title.ifEmpty { decodeMessage(latest) }
+                preview.setTextColor(ContextCompat.getColor(context, R.color.exec_text_secondary))
+                time.isVisible = true
+                time.text = Design.formatTimestamp(context, latest.timestamp)
+            }
+
             count.isVisible = subscription.newCount > 0
             count.text = if (subscription.newCount > MAX_COUNT) "$MAX_COUNT+" else subscription.newCount.toString()
+
+            divider.isVisible = !item.isLast
+
             itemView.setOnClickListener { onClick(subscription) }
             itemView.setOnLongClickListener {
                 onLongClick(subscription)
@@ -60,9 +82,11 @@ class HomeChannelAdapter(
     companion object {
         private const val MAX_COUNT = 99
 
-        private val DIFF = object : DiffUtil.ItemCallback<Subscription>() {
-            override fun areItemsTheSame(oldItem: Subscription, newItem: Subscription) = oldItem.id == newItem.id
-            override fun areContentsTheSame(oldItem: Subscription, newItem: Subscription) = oldItem == newItem
+        private val DIFF = object : DiffUtil.ItemCallback<HomeChannelItem>() {
+            override fun areItemsTheSame(oldItem: HomeChannelItem, newItem: HomeChannelItem) =
+                oldItem.subscription.id == newItem.subscription.id
+
+            override fun areContentsTheSame(oldItem: HomeChannelItem, newItem: HomeChannelItem) = oldItem == newItem
         }
     }
 }

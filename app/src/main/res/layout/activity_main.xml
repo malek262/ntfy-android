@@ -273,143 +273,140 @@
                         android:orientation="vertical"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
+                        android:paddingStart="16dp"
+                        android:paddingEnd="16dp"
                         android:paddingTop="8dp"
                         android:paddingBottom="24dp">
 
-                    <TextView
-                            android:id="@+id/home_channels_label"
-                            android:text="@string/home_channels_label"
-                            android:layout_width="wrap_content"
+                    <!-- Active section header: label, count, "Acknowledge all" -->
+                    <LinearLayout
+                            android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginStart="16dp"
-                            android:layout_marginEnd="16dp"
-                            android:layout_marginBottom="4dp"
-                            android:textSize="12sp"
-                            android:textFontWeight="500"
-                            android:letterSpacing="0.06"
-                            android:textColor="@color/exec_text_secondary"/>
+                            android:orientation="horizontal"
+                            android:gravity="center_vertical"
+                            android:layout_marginBottom="14dp">
+
+                        <TextView
+                                android:id="@+id/home_active_label"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="@string/home_active_label"
+                                android:textAllCaps="true"
+                                android:letterSpacing="0.08"
+                                android:textSize="11sp"
+                                android:fontFamily="sans-serif-medium"
+                                android:textColor="@color/exec_text_secondary" />
+
+                        <TextView
+                                android:id="@+id/home_active_count"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginStart="8dp"
+                                android:fontFamily="monospace"
+                                android:textSize="11sp"
+                                android:textColor="@color/exec_text_primary" />
+
+                        <Space
+                                android:layout_width="0dp"
+                                android:layout_height="1dp"
+                                android:layout_weight="1" />
+
+                        <TextView
+                                android:id="@+id/home_active_acknowledge_all"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="@string/home_active_acknowledge_all"
+                                android:textSize="12sp"
+                                android:fontFamily="sans-serif-medium"
+                                android:textColor="@color/exec_text_primary"
+                                android:paddingStart="4dp"
+                                android:paddingEnd="4dp"
+                                android:paddingTop="4dp"
+                                android:paddingBottom="4dp"
+                                android:background="?android:attr/selectableItemBackgroundBorderless"
+                                android:clickable="true"
+                                android:focusable="true" />
+
+                    </LinearLayout>
+
+                    <!-- Active notifications -->
+                    <androidx.recyclerview.widget.RecyclerView
+                            android:id="@+id/home_active_list"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginBottom="8dp"
+                            android:nestedScrollingEnabled="false"
+                            android:scrollbars="none" />
+
+                    <!-- Quiet empty state (no card, no border) -->
+                    <LinearLayout
+                            android:id="@+id/home_active_empty"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="vertical"
+                            android:paddingTop="8dp"
+                            android:paddingBottom="8dp"
+                            android:visibility="gone">
+
+                        <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="@string/home_active_empty_title"
+                                android:textSize="14sp"
+                                android:fontFamily="sans-serif-medium"
+                                android:textColor="@color/exec_text_primary" />
+
+                        <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="2dp"
+                                android:text="@string/home_active_empty_subtitle"
+                                android:textSize="12.5sp"
+                                android:textColor="@color/exec_text_secondary" />
+
+                    </LinearLayout>
+
+                    <!-- Channels section header -->
+                    <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="horizontal"
+                            android:gravity="center_vertical"
+                            android:layout_marginTop="18dp"
+                            android:layout_marginBottom="6dp">
+
+                        <TextView
+                                android:id="@+id/home_channels_label"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="@string/home_channels_label"
+                                android:textAllCaps="true"
+                                android:letterSpacing="0.08"
+                                android:textSize="11sp"
+                                android:fontFamily="sans-serif-medium"
+                                android:textColor="@color/exec_text_secondary" />
+
+                        <Space
+                                android:layout_width="0dp"
+                                android:layout_height="1dp"
+                                android:layout_weight="1" />
+
+                        <TextView
+                                android:id="@+id/home_channels_count"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:fontFamily="monospace"
+                                android:textSize="11sp"
+                                android:textColor="@color/exec_text_secondary" />
+
+                    </LinearLayout>
 
                     <androidx.recyclerview.widget.RecyclerView
                             android:id="@+id/home_channels_list"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:nestedScrollingEnabled="false"
-                            android:paddingStart="12dp"
-                            android:paddingEnd="12dp"
-                            android:clipToPadding="false"/>
-
-                    <LinearLayout
-                            android:id="@+id/home_active_box"
-                            android:orientation="vertical"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginStart="16dp"
-                            android:layout_marginEnd="16dp"
-                            android:layout_marginTop="12dp"
-                            android:padding="12dp">
-
-                        <LinearLayout
-                                android:orientation="horizontal"
-                                android:gravity="center_vertical"
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content">
-
-                            <TextView
-                                    android:id="@+id/home_active_title"
-                                    android:text="@string/home_active_title"
-                                    android:layout_width="0dp"
-                                    android:layout_height="wrap_content"
-                                    android:layout_weight="1"
-                                    android:textSize="15sp"
-                                    android:textFontWeight="500"
-                                    android:textColor="@color/exec_text_primary"/>
-
-                            <TextView
-                                    android:id="@+id/home_active_count"
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:layout_marginStart="8dp"
-                                    android:fontFamily="monospace"
-                                    android:textSize="12sp"
-                                    android:textColor="@color/exec_text_metadata"
-                                    android:visibility="gone"/>
-
-                            <TextView
-                                    android:id="@+id/home_active_acknowledge_all"
-                                    android:text="@string/home_active_acknowledge_all"
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:layout_marginStart="8dp"
-                                    android:paddingStart="10dp"
-                                    android:paddingEnd="10dp"
-                                    android:paddingTop="6dp"
-                                    android:paddingBottom="6dp"
-                                    android:textSize="13sp"
-                                    android:textColor="@color/exec_text_primary"
-                                    android:clickable="true"
-                                    android:focusable="true"
-                                    android:background="?android:attr/selectableItemBackground"
-                                    android:visibility="gone"/>
-
-                        </LinearLayout>
-
-                        <androidx.recyclerview.widget.RecyclerView
-                                android:id="@+id/home_active_list"
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="8dp"
-                                android:nestedScrollingEnabled="false"
-                                android:visibility="gone"/>
-
-                        <LinearLayout
-                                android:id="@+id/home_active_empty"
-                                android:orientation="vertical"
-                                android:gravity="center_horizontal"
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:paddingTop="20dp"
-                                android:paddingBottom="8dp"
-                                android:paddingStart="8dp"
-                                android:paddingEnd="8dp">
-
-                            <TextView
-                                    android:text="@string/home_active_empty_title"
-                                    android:layout_width="match_parent"
-                                    android:layout_height="wrap_content"
-                                    android:gravity="center_horizontal"
-                                    android:textSize="15sp"
-                                    android:textFontWeight="500"
-                                    android:textColor="@color/exec_text_primary"/>
-
-                            <TextView
-                                    android:text="@string/home_active_empty_subtitle"
-                                    android:layout_width="match_parent"
-                                    android:layout_height="wrap_content"
-                                    android:layout_marginTop="4dp"
-                                    android:gravity="center_horizontal"
-                                    android:textSize="13sp"
-                                    android:textColor="@color/exec_text_secondary"/>
-
-                            <TextView
-                                    android:id="@+id/home_active_view_history"
-                                    android:text="@string/home_active_view_history"
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:layout_marginTop="8dp"
-                                    android:paddingStart="10dp"
-                                    android:paddingEnd="10dp"
-                                    android:paddingTop="6dp"
-                                    android:paddingBottom="6dp"
-                                    android:textSize="13sp"
-                                    android:textColor="@color/exec_text_primary"
-                                    android:clickable="true"
-                                    android:focusable="true"
-                                    android:background="?android:attr/selectableItemBackground"
-                                    android:visibility="gone"/>
-
-                        </LinearLayout>
-
-                    </LinearLayout>
+                            android:scrollbars="none" />
 
                 </LinearLayout>
             </androidx.core.widget.NestedScrollView>
@@ -418,7 +415,7 @@
         <LinearLayout
                 android:orientation="vertical"
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content" app:layout_constraintTop_toTopOf="parent"
+                android:layout_height="wrap_content" app:layout_constraintTop_toBottomOf="@id/main_banner_no_network"
                 app:layout_constraintEnd_toEndOf="parent"
                 app:layout_constraintBottom_toTopOf="@+id/fab" app:layout_constraintStart_toStartOf="parent"
                 android:id="@+id/main_no_subscriptions" android:visibility="gone">
@@ -461,6 +458,8 @@
                 android:layout_margin="24dp"
                 android:contentDescription="@string/main_add_button_description"
                 android:src="@drawable/ic_add_black_24dp"
+                app:backgroundTint="@color/exec_accent"
+                app:tint="@android:color/white"
                 app:layout_constraintBottom_toBottomOf="parent"
                 app:layout_constraintEnd_toEndOf="parent"
                 style="@style/FloatingActionButton"
