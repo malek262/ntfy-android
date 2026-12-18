@@ -209,7 +209,7 @@ class ChannelOptionsSheet : BottomSheetDialogFragment() {
             val textParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
             row.addView(text, textParams)
 
-            // Selected marker: quiet filled dot in the primary text color
+            // Selected marker: quiet filled dot in the accent color
             val dot = View(context)
             val dotSize = Design.dp(context, 10)
             val dotParams = LinearLayout.LayoutParams(dotSize, dotSize)
@@ -217,7 +217,7 @@ class ChannelOptionsSheet : BottomSheetDialogFragment() {
             dot.layoutParams = dotParams
             dot.background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
-                setColor(Design.textPrimary(context))
+                setColor(Design.accent(context))
             }
             dot.isVisible = value == selected
             dot.contentDescription = getString(R.string.channel_options_option_selected_description)

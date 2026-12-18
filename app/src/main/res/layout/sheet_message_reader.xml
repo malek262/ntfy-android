@@ -185,7 +185,7 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:backgroundTint="@color/exec_text_primary"
+            android:backgroundTint="@color/exec_accent"
             android:fontFamily="sans-serif-medium"
             android:minHeight="44dp"
             android:text="@string/exec_reader_acknowledge"

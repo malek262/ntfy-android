@@ -683,6 +683,17 @@ interface NotificationDao {
     """)
     fun listHistoryFilteredFlow(subscriptionId: Long, query: String): Flow<List<Notification>>
 
+    // Newest notification of every subscription, active or archived (channel row previews)
+    @Query("""
+        SELECT * FROM notification
+        WHERE deleted != 1
+        AND timestamp = (
+            SELECT MAX(n2.timestamp) FROM notification AS n2
+            WHERE n2.subscriptionId = notification.subscriptionId AND n2.deleted != 1
+        )
+    """)
+    fun listLatestFlow(): Flow<List<Notification>>
+
     // Newest active notifications across all subscriptions (home feed)
     @Query("SELECT * FROM notification WHERE deleted != 1 AND isArchived = 0 ORDER BY timestamp DESC LIMIT :limit")
     fun listActiveFeedFlow(limit: Int): Flow<List<Notification>>

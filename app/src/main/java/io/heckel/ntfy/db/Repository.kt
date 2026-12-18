@@ -144,6 +144,14 @@ class Repository(private val sharedPrefs: SharedPreferences, database: Database)
         return notificationDao.listHistoryFilteredFlow(subscriptionId, query).asLiveData()
     }
 
+    // Newest notification of every subscription, active or archived (channel row previews).
+    // At most one row per subscription, even when two messages share the same timestamp.
+    fun getLatestNotificationsLiveData(): LiveData<List<Notification>> {
+        return notificationDao.listLatestFlow()
+            .map { list -> list.groupBy { it.subscriptionId }.map { (_, rows) -> rows.first() } }
+            .asLiveData()
+    }
+
     // Newest active notifications across all subscriptions (home feed)
     fun getActiveFeedLiveData(limit: Int = ACTIVE_FEED_LIMIT): LiveData<List<Notification>> {
         return notificationDao.listActiveFeedFlow(limit).asLiveData()

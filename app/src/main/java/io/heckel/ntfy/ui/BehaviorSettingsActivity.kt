@@ -262,7 +262,7 @@ class BehaviorSettingsActivity : AppCompatActivity() {
             val segment = segments.getChildAt(i) as TextView
             if (i == selectedIndex) {
                 segment.setTextColor(Design.textOnAccent(this))
-                segment.background = pillDrawable(Design.textPrimary(this))
+                segment.background = pillDrawable(Design.accent(this))
             } else {
                 segment.setTextColor(Design.textSecondary(this))
                 segment.background = pillDrawable(Design.surfaceNested(this))

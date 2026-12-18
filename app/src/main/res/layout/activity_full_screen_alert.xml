@@ -109,7 +109,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="48dp"
                 android:layout_marginTop="20dp"
-                android:backgroundTint="@color/exec_text_primary"
+                android:backgroundTint="@color/exec_accent"
                 android:fontFamily="sans-serif-medium"
                 android:insetTop="0dp"
                 android:insetBottom="0dp"

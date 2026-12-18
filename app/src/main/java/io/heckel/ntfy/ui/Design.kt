@@ -29,6 +29,16 @@ object Design {
     @ColorInt fun textSecondary(context: Context): Int = color(context, R.color.exec_text_secondary)
     @ColorInt fun textMetadata(context: Context): Int = color(context, R.color.exec_text_metadata)
     @ColorInt fun textOnAccent(context: Context): Int = color(context, R.color.exec_text_on_accent)
+    @ColorInt fun borderStrong(context: Context): Int = color(context, R.color.exec_border_strong)
+    @ColorInt fun divider(context: Context): Int = color(context, R.color.exec_divider)
+
+    // Accent (green) and semantic state colors
+    @ColorInt fun accent(context: Context): Int = color(context, R.color.exec_accent)
+    @ColorInt fun accentBright(context: Context): Int = color(context, R.color.exec_accent_bright)
+    @ColorInt fun accentContainer(context: Context): Int = color(context, R.color.exec_accent_container)
+    @ColorInt fun accentOnContainer(context: Context): Int = color(context, R.color.exec_accent_on_container)
+    @ColorInt fun danger(context: Context): Int = color(context, R.color.exec_danger)
+    @ColorInt fun warning(context: Context): Int = color(context, R.color.exec_warning)
 
     @ColorInt
     fun priorityColor(context: Context, priority: Int): Int = when (priority) {
