@@ -158,7 +158,7 @@ class ChannelOptionsSheet : BottomSheetDialogFragment() {
             val isSelected = if (key == null) {
                 subscription.accentColor.isNullOrBlank()
             } else {
-                subscription.accentColor?.equalsIgnoreCase(hexOf(color)) == true
+                subscription.accentColor?.equals(hexOf(color), ignoreCase = true) == true
             }
             val swatch = View(context)
             val size = Design.dp(context, 28)

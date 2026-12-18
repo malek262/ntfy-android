@@ -65,7 +65,7 @@ class BehaviorSettingsActivity : AppCompatActivity() {
 
         val header = inflater.inflate(R.layout.settings_priority_header, card, false)
         header.findViewById<View>(R.id.settings_priority_dot).background =
-            circleDrawable(Design.priorityColor(this))
+            circleDrawable(Design.priorityColor(this, priority))
         header.findViewById<TextView>(R.id.settings_priority_label).text =
             Design.priorityLabel(this, priority)
         header.findViewById<TextView>(R.id.settings_priority_number).text =
