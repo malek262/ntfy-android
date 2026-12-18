@@ -1,8 +1,10 @@
 package io.heckel.ntfy.ui
 
 import android.content.ActivityNotFoundException
+import android.content.Context
 import android.content.DialogInterface
 import android.content.Intent
+import android.content.res.ColorStateList
 import android.os.Bundle
 import android.text.util.Linkify
 import android.view.LayoutInflater
@@ -20,7 +22,6 @@ import com.google.android.material.bottomsheet.BottomSheetDialogFragment
 import com.google.android.material.button.MaterialButton
 import io.heckel.ntfy.R
 import io.heckel.ntfy.app.Application
-import io.heckel.ntfy.databinding.SheetMessageReaderBinding
 import io.heckel.ntfy.db.Action
 import io.heckel.ntfy.db.Notification
 import io.heckel.ntfy.db.Repository
@@ -39,7 +40,7 @@ import io.heckel.ntfy.util.splitTags
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import me.saket.betterlinkmovementmethod.BetterLinkMovementMethod
+import me.saket.bettermovementmethod.BetterLinkMovementMethod
 
 /**
  * Full-message reader. Shows the complete, un-truncated message with channel name, exact
@@ -49,12 +50,27 @@ import me.saket.betterlinkmovementmethod.BetterLinkMovementMethod
  * the message is acknowledged (moved to history) when the reader is dismissed.
  */
 class MessageReaderSheet : BottomSheetDialogFragment() {
-    private var _binding: SheetMessageReaderBinding? = null
-    private val binding get() = _binding!!
     private val repository by lazy { Repository.getInstance(requireContext()) }
     private var notificationId: String? = null
     private var acknowledged = false
     private var autoClearOnOpen = false
+
+    private lateinit var priorityBar: View
+    private lateinit var priorityPill: TextView
+    private lateinit var channelName: TextView
+    private lateinit var title: TextView
+    private lateinit var timestamp: TextView
+    private lateinit var tagsScroll: View
+    private lateinit var tags: ViewGroup
+    private lateinit var message: TextView
+    private lateinit var attachmentRow: View
+    private lateinit var attachmentName: TextView
+    private lateinit var attachmentButton: MaterialButton
+    private lateinit var acknowledgeButton: MaterialButton
+    private lateinit var copyButton: MaterialButton
+    private lateinit var shareButton: MaterialButton
+    private lateinit var serverActionsScroll: View
+    private lateinit var serverActions: ViewGroup
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -63,8 +79,24 @@ class MessageReaderSheet : BottomSheetDialogFragment() {
     }
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
-        _binding = SheetMessageReaderBinding.inflate(inflater, container, false)
-        return binding.root
+        val view = inflater.inflate(R.layout.sheet_message_reader, container, false)
+        priorityBar = view.findViewById(R.id.reader_priority_bar)
+        priorityPill = view.findViewById(R.id.reader_priority_pill)
+        channelName = view.findViewById(R.id.reader_channel_name)
+        title = view.findViewById(R.id.reader_title)
+        timestamp = view.findViewById(R.id.reader_timestamp)
+        tagsScroll = view.findViewById(R.id.reader_tags_scroll)
+        tags = view.findViewById(R.id.reader_tags)
+        message = view.findViewById(R.id.reader_message)
+        attachmentRow = view.findViewById(R.id.reader_attachment)
+        attachmentName = view.findViewById(R.id.reader_attachment_name)
+        attachmentButton = view.findViewById(R.id.reader_attachment_button)
+        acknowledgeButton = view.findViewById(R.id.reader_acknowledge)
+        copyButton = view.findViewById(R.id.reader_copy)
+        shareButton = view.findViewById(R.id.reader_share)
+        serverActionsScroll = view.findViewById(R.id.reader_server_actions_scroll)
+        serverActions = view.findViewById(R.id.reader_server_actions)
+        return view
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
@@ -81,7 +113,7 @@ class MessageReaderSheet : BottomSheetDialogFragment() {
                 repository.markNotificationAsRead(id)
                 Triple(notification, subscription, subscription != null && repository.isAutoClearOnOpen(subscription))
             }
-            if (loaded == null || _binding == null) {
+            if (loaded == null || !isAdded) {
                 dismissAllowingStateLoss()
                 return@launch
             }
@@ -113,28 +145,23 @@ class MessageReaderSheet : BottomSheetDialogFragment() {
         }
     }
 
-    override fun onDestroyView() {
-        super.onDestroyView()
-        _binding = null
-    }
-
     private fun bind(notification: Notification, subscription: Subscription?) {
         val context = requireContext()
         val appBaseUrl = context.getString(R.string.app_base_url)
 
-        binding.readerPriorityBar.background.setTint(Design.priorityColor(context, notification.priority))
-        binding.readerPriorityPill.text = Design.priorityLabel(context, notification.priority)
-        binding.readerPriorityPill.setTextColor(Design.priorityColor(context, notification.priority))
-        binding.readerChannelName.text = subscription?.let { displayName(appBaseUrl, it) } ?: ""
-        binding.readerChannelName.isVisible = subscription != null
-        binding.readerTitle.text = notification.title
-        binding.readerTitle.isVisible = notification.title.isNotEmpty()
-        binding.readerTimestamp.text = Design.formatExact(context, notification.timestamp)
+        priorityBar.background.setTint(Design.priorityColor(context, notification.priority))
+        priorityPill.text = Design.priorityLabel(context, notification.priority)
+        priorityPill.setTextColor(Design.priorityColor(context, notification.priority))
+        channelName.text = subscription?.let { displayName(appBaseUrl, it) } ?: ""
+        channelName.isVisible = subscription != null
+        title.text = notification.title
+        title.isVisible = notification.title.isNotEmpty()
+        timestamp.text = Design.formatExact(context, notification.timestamp)
 
-        val tags = splitTags(notification.tags).take(MAX_TAGS)
-        binding.readerTagsScroll.isVisible = tags.isNotEmpty()
-        binding.readerTags.removeAllViews()
-        tags.forEach { tag ->
+        val tagList = splitTags(notification.tags).take(MAX_TAGS)
+        tagsScroll.isVisible = tagList.isNotEmpty()
+        tags.removeAllViews()
+        tagList.forEach { tag ->
             val pill = TextView(context)
             pill.text = tag
             pill.setTextColor(Design.textSecondary(context))
@@ -142,15 +169,19 @@ class MessageReaderSheet : BottomSheetDialogFragment() {
             pill.setBackgroundResource(R.drawable.bg_exec_pill)
             val padding = Design.dp(context, 10)
             pill.setPadding(padding, Design.dp(context, 4), padding, Design.dp(context, 4))
-            binding.readerTags.addView(pill)
+            val params = ViewGroup.MarginLayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            params.marginEnd = Design.dp(context, 6)
+            tags.addView(pill, params)
         }
 
-        val message = decodeMessage(notification)
+        val body = decodeMessage(notification)
         if (notification.isMarkdown()) {
-            MarkwonFactory.createForMessage(context).setMarkdown(binding.readerMessage, message)
+            message.autoLinkMask = 0
+            MarkwonFactory.createForMessage(context).setMarkdown(message, body)
         } else {
-            binding.readerMessage.text = message
-            BetterLinkMovementMethod.linkify(Linkify.ALL, binding.readerMessage)
+            message.autoLinkMask = Linkify.WEB_URLS
+            message.text = body
+            message.movementMethod = BetterLinkMovementMethod.getInstance()
         }
 
         bindAttachment(notification)
@@ -159,16 +190,16 @@ class MessageReaderSheet : BottomSheetDialogFragment() {
 
     private fun bindAttachment(notification: Notification) {
         val attachment = notification.attachment
-        binding.readerAttachment.isVisible = attachment != null
+        attachmentRow.isVisible = attachment != null
         if (attachment == null) {
             return
         }
-        binding.readerAttachmentName.text = attachment.name
+        attachmentName.text = attachment.name
         val downloaded = !attachment.contentUri.isNullOrEmpty()
-        binding.readerAttachmentButton.text = context?.getString(
+        attachmentButton.text = getString(
             if (downloaded) R.string.exec_reader_attachment_open else R.string.exec_reader_attachment_download
         )
-        binding.readerAttachmentButton.setOnClickListener {
+        attachmentButton.setOnClickListener {
             val context = context ?: return@setOnClickListener
             if (downloaded) {
                 openAttachment(context, attachment.contentUri!!, attachment.type)
@@ -179,27 +210,23 @@ class MessageReaderSheet : BottomSheetDialogFragment() {
         }
     }
 
-    private fun openAttachment(context: android.content.Context, contentUri: String, mimeType: String?) {
+    private fun openAttachment(context: Context, contentUri: String, mimeType: String?) {
         try {
             val uri = contentUri.toUri()
             val intent = Intent(Intent.ACTION_VIEW).apply {
                 setDataAndType(uri, mimeType ?: "*/*")
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
-            startActivity(Intent.createChooser(intent, attachmentChooserTitle(context)))
+            startActivity(Intent.createChooser(intent, getString(R.string.exec_reader_attachment_open)))
         } catch (e: Exception) {
             Log.w(TAG, "Unable to open attachment $contentUri", e)
             Toast.makeText(context, R.string.exec_reader_attachment_open_failed, Toast.LENGTH_LONG).show()
         }
     }
 
-    private fun attachmentChooserTitle(context: android.content.Context): String {
-        return context.getString(R.string.exec_reader_attachment_open)
-    }
-
     private fun bindActions(notification: Notification) {
         val context = requireContext()
-        binding.readerAcknowledge.setOnClickListener {
+        acknowledgeButton.setOnClickListener {
             acknowledged = true
             val app = context.applicationContext
             (app as? Application)?.ioScope?.launch {
@@ -208,11 +235,11 @@ class MessageReaderSheet : BottomSheetDialogFragment() {
             Toast.makeText(context, R.string.exec_acknowledged_toast, Toast.LENGTH_SHORT).show()
             dismiss()
         }
-        binding.readerCopy.setOnClickListener {
+        copyButton.setOnClickListener {
             copyToClipboard(context, notification.title.ifEmpty { notification.id }, fullText(notification))
             Toast.makeText(context, R.string.exec_copied_toast, Toast.LENGTH_SHORT).show()
         }
-        binding.readerShare.setOnClickListener {
+        shareButton.setOnClickListener {
             val sendIntent = Intent(Intent.ACTION_SEND).apply {
                 type = "text/plain"
                 putExtra(Intent.EXTRA_TEXT, fullText(notification))
@@ -220,27 +247,27 @@ class MessageReaderSheet : BottomSheetDialogFragment() {
                     putExtra(Intent.EXTRA_SUBJECT, notification.title)
                 }
             }
-            startActivity(Intent.createChooser(sendIntent, context.getString(R.string.exec_reader_share)))
+            startActivity(Intent.createChooser(sendIntent, getString(R.string.exec_reader_share)))
         }
 
-        val serverActions = notification.actions.orEmpty().take(MAX_SERVER_ACTIONS)
-        binding.readerServerActionsScroll.isVisible = serverActions.isNotEmpty()
-        binding.readerServerActions.removeAllViews()
-        serverActions.forEach { action ->
+        val actions = notification.actions.orEmpty().take(MAX_SERVER_ACTIONS)
+        serverActionsScroll.isVisible = actions.isNotEmpty()
+        serverActions.removeAllViews()
+        actions.forEach { action ->
             val button = MaterialButton(context, null, com.google.android.material.R.attr.materialButtonOutlinedStyle)
             button.text = formatActionLabel(action)
             button.isAllCaps = false
             button.setTextColor(Design.textPrimary(context))
-            button.strokeColor = android.content.res.ColorStateList.valueOf(Design.border(context))
+            button.strokeColor = ColorStateList.valueOf(Design.border(context))
             button.cornerRadius = Design.dp(context, 10)
             button.setOnClickListener { runServerAction(context, notification, action) }
             val params = ViewGroup.MarginLayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
             params.marginEnd = Design.dp(context, 8)
-            binding.readerServerActions.addView(button, params)
+            serverActions.addView(button, params)
         }
     }
 
-    private fun runServerAction(context: android.content.Context, notification: Notification, action: Action) {
+    private fun runServerAction(context: Context, notification: Notification, action: Action) {
         when (action.action) {
             NotificationService.ACTION_VIEW -> {
                 try {
@@ -251,7 +278,7 @@ class MessageReaderSheet : BottomSheetDialogFragment() {
                 } catch (e: Exception) {
                     Log.w(TAG, "Unable to start activity from URL ${action.url}", e)
                     val message = if (e is ActivityNotFoundException) action.url else e.message
-                    Toast.makeText(context, context.getString(R.string.detail_item_cannot_open_url, message), Toast.LENGTH_LONG).show()
+                    Toast.makeText(context, getString(R.string.detail_item_cannot_open_url, message), Toast.LENGTH_LONG).show()
                 }
             }
             NotificationService.ACTION_COPY -> {

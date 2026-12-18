@@ -213,7 +213,8 @@ class Backuper(val context: Context) {
                     isRead = n.isRead ?: false,
                     readAt = n.readAt ?: 0,
                     isAcknowledged = n.isAcknowledged ?: false,
-                    isArchived = n.isArchived ?: false
+                    isArchived = n.isArchived ?: false,
+                    snoozedUntil = 0
                 ))
             } catch (e: Exception) {
                 Log.w(TAG, "Unable to restore notification ${n.id}: ${e.message}. Ignoring.", e)
