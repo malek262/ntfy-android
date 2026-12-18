@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Customization & behavior screen (ui/BehaviorSettingsActivity) -->
+
+    <string name="settings_customization_title">Customization &amp; behavior</string>
+    <string name="settings_customization_summary">Screen wake, full-screen alerts, inbox and card options</string>
+    <string name="settings_customization_behavior_key">customization_behavior</string>
+
+    <string name="settings_customization_section_alerts">Screen wake &amp; alerts</string>
+    <string name="settings_customization_section_inbox">Inbox</string>
+    <string name="settings_customization_section_cards">Cards</string>
+
+    <string name="settings_customization_wake_screen">Wake screen on arrival</string>
+    <string name="settings_customization_full_screen">Full-screen alert takeover</string>
+    <string name="settings_customization_wake_duration">Wake duration</string>
+    <string name="settings_customization_duration_seconds">%1$ds</string>
+    <string name="settings_customization_priority_number">P%1$d</string>
+
+    <string name="settings_customization_auto_clear">Auto-clear on open</string>
+    <string name="settings_customization_auto_clear_description">Move a message to History after you open and read it. When off, messages stay in Active until you tap Acknowledge.</string>
+    <string name="settings_customization_quick_actions">Quick action buttons on cards</string>
+    <string name="settings_customization_quick_actions_description">Show Acknowledge, Copy and Snooze directly on notification cards</string>
+
+    <string name="settings_customization_card_density">Card density</string>
+    <string name="settings_customization_density_comfortable">Comfortable</string>
+    <string name="settings_customization_density_compact">Compact</string>
+
+    <string name="settings_customization_date_time">Date &amp; time</string>
+    <string name="settings_customization_time_relative">Relative</string>
+    <string name="settings_customization_time_exact_12h">Exact 12h</string>
+    <string name="settings_customization_time_exact_24h">Exact 24h</string>
+</resources>

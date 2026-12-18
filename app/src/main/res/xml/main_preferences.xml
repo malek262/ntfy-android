@@ -63,6 +63,10 @@
                 app:key="@string/settings_general_message_bar_key"
                 app:title="@string/settings_general_message_bar_title"
                 app:defaultValue="true"/>
+        <Preference
+                app:key="@string/settings_customization_behavior_key"
+                app:title="@string/settings_customization_title"
+                app:summary="@string/settings_customization_summary"/>
     </PreferenceCategory>
     <PreferenceCategory app:title="@string/settings_backup_restore_header">
         <ListPreference
