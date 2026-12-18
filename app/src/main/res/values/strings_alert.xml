@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Strings of the full-screen alert takeover (ui/FullScreenAlertActivity.kt) -->
+<resources>
+    <string name="alert_action_acknowledge_dismiss">Acknowledge &amp; Dismiss</string>
+    <string name="alert_action_snooze_15">Snooze (15 min)</string>
+    <string name="alert_action_allow_full_screen">Allow full-screen alerts</string>
+</resources>
