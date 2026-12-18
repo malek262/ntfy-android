@@ -15,6 +15,13 @@ import io.heckel.ntfy.util.Log
 object InboxActions {
     private const val TAG = "NtfyInboxActions"
 
+    // Read: the message was opened. Its system notification is dismissed; it stays in the active queue.
+    fun markRead(context: Context, repository: Repository, notification: Notification) {
+        repository.markNotificationAsRead(notification.id)
+        NotificationService(context).cancel(notification.notificationId)
+        stopAlertSound(context)
+    }
+
     // Acknowledge: mark as read and move the notification from the active queue to history
     fun acknowledge(context: Context, repository: Repository, notification: Notification) {
         repository.acknowledgeNotification(notification.id)

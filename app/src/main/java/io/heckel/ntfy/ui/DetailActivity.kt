@@ -226,7 +226,7 @@ class DetailActivity : AppCompatActivity(), NotificationFragment.NotificationSet
         lifecycleScope.launch(Dispatchers.IO) {
             var subscription = repository.getSubscription(baseUrl, topic)
             if (subscription == null) {
-                val instant = baseUrl != appBaseUrl
+                val instant = !BuildConfig.FIREBASE_AVAILABLE || baseUrl != appBaseUrl
                 subscription = Subscription(
                     id = randomSubscriptionId(),
                     baseUrl = baseUrl,

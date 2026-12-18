@@ -109,16 +109,21 @@ class NotificationService(val context: Context) {
         maybeAddCancelAction(builder, notification)
         maybeAddUserActions(builder, notification)
 
-        // Alert behavior: silent / wake screen / full-screen takeover
-        val priority = AlertBehavior.normalizePriority(notification.priority)
-        var alertMode = AlertBehavior.resolve(subscription.alertModeOverride, repository.getWakeScreen(priority), repository.getFullScreenAlert(priority))
-        if (alertMode == AlertMode.FULL_SCREEN && !canUseFullScreenIntent()) {
-            // Android 14+: without the "full-screen intent" permission the takeover would never show,
-            // so degrade to the wake behavior with a high-visibility notification instead of failing
-            Log.d(TAG, "Full-screen intent not permitted, falling back to wake behavior")
-            alertMode = AlertMode.WAKE
+        // Alert behavior: silent / wake screen / full-screen takeover. This block must never
+        // prevent the notification from being posted, so it is fully guarded.
+        try {
+            val priority = AlertBehavior.normalizePriority(notification.priority)
+            var alertMode = AlertBehavior.resolve(subscription.alertModeOverride, repository.getWakeScreen(priority), repository.getFullScreenAlert(priority))
+            if (alertMode == AlertMode.FULL_SCREEN && !canUseFullScreenIntent()) {
+                // Android 14+: without the "full-screen intent" permission the takeover would never show,
+                // so degrade to the wake behavior with a high-visibility notification instead of failing
+                Log.d(TAG, "Full-screen intent not permitted, falling back to wake behavior")
+                alertMode = AlertMode.WAKE
+            }
+            applyAlertBehavior(builder, notification, alertMode, priority, update)
+        } catch (e: Exception) {
+            Log.w(TAG, "Unable to apply alert behavior: ${e.message}", e)
         }
-        applyAlertBehavior(builder, notification, alertMode, priority, update)
 
         maybeCreateNotificationGroup(groupId, subscriptionGroupName(subscription))
         maybeCreateNotificationChannel(groupId, notification.priority)
@@ -165,8 +170,8 @@ class NotificationService(val context: Context) {
 
     @Suppress("DEPRECATION")
     private fun wakeScreen(priority: Int) {
-        val timeoutMillis = repository.getWakeDurationSeconds(priority) * 1000L
         try {
+            val timeoutMillis = repository.getWakeDurationSeconds(priority) * 1000L
             val powerManager = context.getSystemService(Context.POWER_SERVICE) as PowerManager
             val wakeLock = powerManager.newWakeLock(
                 PowerManager.SCREEN_BRIGHT_WAKE_LOCK or PowerManager.ACQUIRE_CAUSES_WAKEUP,

@@ -14,7 +14,7 @@ import androidx.lifecycle.asLiveData
 import androidx.lifecycle.map
 import io.heckel.ntfy.msg.ApiService
 import io.heckel.ntfy.util.Log
-import io.heckel.ntfy.util.PRIORITY_DEFAULT
+import io.heckel.ntfy.util.PRIORITY_HIGH
 import io.heckel.ntfy.util.PRIORITY_MAX
 import io.heckel.ntfy.util.validUrl
 import java.util.concurrent.ConcurrentHashMap
@@ -835,7 +835,7 @@ class Repository(private val sharedPrefs: SharedPreferences, database: Database)
         const val TIME_FORMAT_EXACT_SYSTEM = 1
         const val TIME_FORMAT_EXACT_12H = 2
         const val TIME_FORMAT_EXACT_24H = 3
-        fun defaultWakeScreen(priority: Int): Boolean = priority >= PRIORITY_DEFAULT
+        fun defaultWakeScreen(priority: Int): Boolean = priority >= PRIORITY_HIGH
         fun defaultFullScreenAlert(priority: Int): Boolean = priority >= PRIORITY_MAX
 
         const val MIN_PRIORITY_USE_GLOBAL = 0

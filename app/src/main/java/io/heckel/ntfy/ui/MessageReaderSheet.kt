@@ -107,11 +107,12 @@ class MessageReaderSheet : BottomSheetDialogFragment() {
             return
         }
         val repository = this.repository // Resolve on the main thread, not from the IO dispatcher
+        val appContext = requireContext().applicationContext
         lifecycleScope.launch {
             val loaded = withContext(Dispatchers.IO) {
                 val notification = repository.getNotification(id) ?: return@withContext null
                 val subscription = repository.getSubscription(notification.subscriptionId)
-                repository.markNotificationAsRead(id)
+                InboxActions.markRead(appContext, repository, notification)
                 Triple(notification, subscription, subscription != null && repository.isAutoClearOnOpen(subscription))
             }
             if (loaded == null || !isAdded) {

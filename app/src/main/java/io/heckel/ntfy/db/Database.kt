@@ -699,7 +699,7 @@ interface NotificationDao {
     @Query("SELECT notificationId FROM notification WHERE deleted != 1 AND isArchived = 0 AND notificationId != 0")
     fun listAllActiveNotificationIds(): List<Int>
 
-    @Query("UPDATE notification SET isRead = 1, readAt = CASE WHEN readAt = 0 THEN :readAt ELSE readAt END WHERE id = :notificationId")
+    @Query("UPDATE notification SET isRead = 1, notificationId = 0, readAt = CASE WHEN readAt = 0 THEN :readAt ELSE readAt END WHERE id = :notificationId")
     fun markAsRead(notificationId: String, readAt: Long)
 
     @Query("""
