@@ -32,11 +32,24 @@ android {
         }
     }
 
+    signingConfigs {
+        release {
+            // Signed on CI when a keystore is provided (see .github/workflows/android.yml); unsigned otherwise
+            def keystorePath = System.getenv("ANDROID_KEYSTORE_PATH")
+            if (keystorePath) {
+                storeFile file(keystorePath)
+                storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                keyAlias System.getenv("ANDROID_KEY_ALIAS")
+                keyPassword System.getenv("ANDROID_KEY_PASSWORD")
+            }
+        }
+    }
     buildTypes {
         release {
             minifyEnabled false
             shrinkResources false
             debuggable false
+            signingConfig(System.getenv("ANDROID_KEYSTORE_PATH") ? signingConfigs.release : null)
             // DEV/TEST ONLY: Uncomment this to test the release build with a debug key.
             //                This is required to test against the production Firebase config.
             // signingConfig signingConfigs.debug
