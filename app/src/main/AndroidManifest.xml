@@ -77,6 +77,20 @@
                 android:name=".ui.DetailSettingsActivity"
                 android:parentActivityName=".ui.DetailActivity">
         </activity>
+        <!-- Full-screen alert takeover for urgent notifications (shows on the lock screen, turns the screen on) -->
+        <activity
+                android:name=".ui.FullScreenAlertActivity"
+                android:exported="false"
+                android:excludeFromRecents="true"
+                android:launchMode="singleTask"
+                android:showOnLockScreen="true"
+                android:turnScreenOn="true"
+                android:theme="@style/ExecAlertTheme" />
+        <!-- Customization & behavior settings -->
+        <activity
+                android:name=".ui.BehaviorSettingsActivity"
+                android:parentActivityName=".ui.SettingsActivity"
+                android:exported="false" />
 
         <!-- Share file activity, incoming files/shares -->
         <activity android:name=".ui.ShareActivity" android:exported="true">

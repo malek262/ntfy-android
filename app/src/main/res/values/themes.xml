@@ -135,4 +135,13 @@
     <style name="ExecBottomSheetStyle" parent="Widget.Material3.BottomSheet.Modal">
         <item name="backgroundTint">@color/exec_surface</item>
     </style>
+
+    <!-- Full-screen alert takeover -->
+    <style name="ExecAlertTheme" parent="AppTheme">
+        <item name="android:windowBackground">@color/exec_background</item>
+        <item name="android:windowShowWallpaper">false</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@color/exec_background</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
 </resources>
