@@ -462,7 +462,6 @@ class SubscriberService : Service() {
                 wakeLock?.let { if (it.isHeld) { it.release() } }
             }
         }
-        }
     }
 
     private fun createNotificationChannel(): NotificationManager {
