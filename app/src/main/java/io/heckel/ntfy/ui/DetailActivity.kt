@@ -33,6 +33,8 @@ import com.google.android.material.snackbar.Snackbar
 import io.heckel.ntfy.BuildConfig
 import io.heckel.ntfy.R
 import io.heckel.ntfy.app.Application
+import io.heckel.ntfy.db.ALERT_MODE_USE_GLOBAL
+import io.heckel.ntfy.db.AUTO_CLEAR_USE_GLOBAL
 import io.heckel.ntfy.db.Notification
 import io.heckel.ntfy.db.Repository
 import io.heckel.ntfy.db.Subscription
@@ -232,6 +234,9 @@ class DetailActivity : AppCompatActivity(), NotificationFragment.NotificationSet
                     upAppId = null,
                     upConnectorToken = null,
                     displayName = displayName,
+                    accentColor = null,
+                    autoClearOverride = AUTO_CLEAR_USE_GLOBAL,
+                    alertModeOverride = ALERT_MODE_USE_GLOBAL,
                     totalCount = 0,
                     newCount = 0,
                     lastActive = Date().time/1000

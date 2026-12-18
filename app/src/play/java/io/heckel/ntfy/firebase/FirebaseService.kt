@@ -208,6 +208,11 @@ class FirebaseService : FirebaseMessagingService() {
                 attachment = attachment,
                 notificationId = deriveNotificationId(baseUrl, topic, actualSequenceId),
                 deleted = false,
+                isRead = false,
+                readAt = 0,
+                isAcknowledged = false,
+                isArchived = false,
+                snoozedUntil = 0,
                 event = ApiService.EVENT_MESSAGE
             )
 

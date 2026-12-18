@@ -44,9 +44,9 @@ data class Subscription(
     @ColumnInfo(name = "upConnectorToken") val upConnectorToken: String?, // UnifiedPush connector token
     @ColumnInfo(name = "displayName") val displayName: String?, // Local display name (alias) for the topic
     @ColumnInfo(name = "dedicatedChannels") val dedicatedChannels: Boolean,
-    @ColumnInfo(name = "accentColor") val accentColor: String? = null, // Local channel accent color (hex), null = default
-    @ColumnInfo(name = "autoClearOverride", defaultValue = "-1") val autoClearOverride: Int = AUTO_CLEAR_USE_GLOBAL, // See AUTO_CLEAR_*
-    @ColumnInfo(name = "alertModeOverride", defaultValue = "-1") val alertModeOverride: Int = ALERT_MODE_USE_GLOBAL, // See ALERT_MODE_*
+    @ColumnInfo(name = "accentColor") val accentColor: String?, // Local channel accent color (hex), null = default
+    @ColumnInfo(name = "autoClearOverride", defaultValue = "-1") val autoClearOverride: Int, // See AUTO_CLEAR_*
+    @ColumnInfo(name = "alertModeOverride", defaultValue = "-1") val alertModeOverride: Int, // See ALERT_MODE_*
     @Ignore val totalCount: Int = 0, // Total notifications
     @Ignore val newCount: Int = 0, // New notifications
     @Ignore val lastActive: Long = 0, // Unix timestamp
@@ -66,7 +66,10 @@ data class Subscription(
         upAppId: String,
         upConnectorToken: String,
         displayName: String?,
-        dedicatedChannels: Boolean
+        dedicatedChannels: Boolean,
+        accentColor: String?,
+        autoClearOverride: Int,
+        alertModeOverride: Int
     ) :
             this(
                 id,
@@ -83,6 +86,9 @@ data class Subscription(
                 upConnectorToken,
                 displayName,
                 dedicatedChannels,
+                accentColor,
+                autoClearOverride,
+                alertModeOverride,
                 totalCount = 0,
                 newCount = 0,
                 lastActive = 0,
@@ -177,11 +183,11 @@ data class Notification(
     @ColumnInfo(name = "actions") val actions: List<Action>?,
     @Embedded(prefix = "attachment_") val attachment: Attachment?,
     @ColumnInfo(name = "deleted") val deleted: Boolean,
-    @ColumnInfo(name = "isRead", defaultValue = "0") val isRead: Boolean = false, // User has opened the message
-    @ColumnInfo(name = "readAt", defaultValue = "0") val readAt: Long = 0, // Unix timestamp in seconds, 0 if unread
-    @ColumnInfo(name = "isAcknowledged", defaultValue = "0") val isAcknowledged: Boolean = false, // User explicitly acknowledged the message
-    @ColumnInfo(name = "isArchived", defaultValue = "0") val isArchived: Boolean = false, // Moved out of the active queue into history
-    @ColumnInfo(name = "snoozedUntil", defaultValue = "0") val snoozedUntil: Long = 0, // Unix timestamp in seconds, 0 if not snoozed
+    @ColumnInfo(name = "isRead", defaultValue = "0") val isRead: Boolean, // User has opened the message
+    @ColumnInfo(name = "readAt", defaultValue = "0") val readAt: Long, // Unix timestamp in seconds, 0 if unread
+    @ColumnInfo(name = "isAcknowledged", defaultValue = "0") val isAcknowledged: Boolean, // User explicitly acknowledged the message
+    @ColumnInfo(name = "isArchived", defaultValue = "0") val isArchived: Boolean, // Moved out of the active queue into history
+    @ColumnInfo(name = "snoozedUntil", defaultValue = "0") val snoozedUntil: Long, // Unix timestamp in seconds, 0 if not snoozed
     @Ignore val event: String = ApiService.EVENT_MESSAGE, // In-memory event type (message, message_delete, message_clear)
 ) {
     constructor(
@@ -200,10 +206,16 @@ data class Notification(
         icon: Icon?,
         actions: List<Action>?,
         attachment: Attachment?,
-        deleted: Boolean
+        deleted: Boolean,
+        isRead: Boolean,
+        readAt: Long,
+        isAcknowledged: Boolean,
+        isArchived: Boolean,
+        snoozedUntil: Long
     ) : this(
         id, subscriptionId, timestamp, sequenceId, title, message, contentType, encoding,
-        notificationId, priority, tags, click, icon, actions, attachment, deleted, event = ApiService.EVENT_MESSAGE
+        notificationId, priority, tags, click, icon, actions, attachment, deleted,
+        isRead, readAt, isAcknowledged, isArchived, snoozedUntil, event = ApiService.EVENT_MESSAGE
     )
 }
 
