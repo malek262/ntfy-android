@@ -148,8 +148,8 @@ class Repository(private val sharedPrefs: SharedPreferences, database: Database)
     // At most one row per subscription, even when two messages share the same timestamp.
     fun getLatestNotificationsLiveData(): LiveData<List<Notification>> {
         return notificationDao.listLatestFlow()
-            .map { list -> list.groupBy { it.subscriptionId }.map { (_, rows) -> rows.first() } }
             .asLiveData()
+            .map { list -> list.groupBy { it.subscriptionId }.map { (_, rows) -> rows.first() } }
     }
 
     // Newest active notifications across all subscriptions (home feed)
