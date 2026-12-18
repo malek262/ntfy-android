@@ -128,6 +128,60 @@ class Repository(private val sharedPrefs: SharedPreferences, database: Database)
         return notificationDao.listFlowFiltered(subscriptionId, query).asLiveData()
     }
 
+    // Active (inbox) notifications of a subscription: not yet acknowledged/archived
+    fun getActiveNotificationsLiveData(subscriptionId: Long): LiveData<List<Notification>> {
+        return notificationDao.listActiveFlow(subscriptionId).asLiveData()
+    }
+
+    // History: acknowledged/archived notifications of a subscription
+    fun getHistoryNotificationsLiveData(subscriptionId: Long): LiveData<List<Notification>> {
+        return notificationDao.listHistoryFlow(subscriptionId).asLiveData()
+    }
+
+    fun getHistoryNotificationsFilteredLiveData(subscriptionId: Long, query: String): LiveData<List<Notification>> {
+        return notificationDao.listHistoryFilteredFlow(subscriptionId, query).asLiveData()
+    }
+
+    // Newest active notifications across all subscriptions (home feed)
+    fun getActiveFeedLiveData(limit: Int = ACTIVE_FEED_LIMIT): LiveData<List<Notification>> {
+        return notificationDao.listActiveFeedFlow(limit).asLiveData()
+    }
+
+    fun countHistoryNotifications(subscriptionId: Long): Int {
+        return notificationDao.countHistory(subscriptionId)
+    }
+
+    fun countActiveNotifications(): Int {
+        return notificationDao.countActive()
+    }
+
+    fun markNotificationAsRead(notificationId: String) {
+        notificationDao.markAsRead(notificationId, nowSeconds())
+    }
+
+    // Acknowledge: mark as read and move the notification from the active queue to history
+    fun acknowledgeNotification(notificationId: String) {
+        notificationDao.acknowledge(notificationId, nowSeconds())
+    }
+
+    fun acknowledgeAllNotifications(subscriptionId: Long) {
+        notificationDao.acknowledgeAll(subscriptionId, nowSeconds())
+    }
+
+    fun acknowledgeAllNotifications() {
+        notificationDao.acknowledgeAllGlobal(nowSeconds())
+    }
+
+    fun restoreNotificationToActive(notificationId: String) {
+        notificationDao.restoreToActive(notificationId)
+    }
+
+    fun setNotificationSnoozedUntil(notificationId: String, snoozedUntil: Long) {
+        notificationDao.setSnoozedUntil(notificationId, snoozedUntil)
+    }
+
+    private fun nowSeconds(): Long = System.currentTimeMillis() / 1000
+
     fun getNotification(notificationId: String): Notification? {
         return notificationDao.get(notificationId)
     }
@@ -187,6 +241,87 @@ class Repository(private val sharedPrefs: SharedPreferences, database: Database)
 
     fun markAsReadBySequenceId(subscriptionId: Long, sequenceId: String) {
         notificationDao.markAsReadBySequenceId(subscriptionId, sequenceId)
+    }
+
+    // --- Customization & behavior preferences ---
+
+    fun getWakeScreen(priority: Int): Boolean {
+        return sharedPrefs.getBoolean(SHARED_PREFS_WAKE_SCREEN_PREFIX + priority, defaultWakeScreen(priority))
+    }
+
+    fun setWakeScreen(priority: Int, enabled: Boolean) {
+        sharedPrefs.edit {
+            putBoolean(SHARED_PREFS_WAKE_SCREEN_PREFIX + priority, enabled)
+        }
+    }
+
+    fun getFullScreenAlert(priority: Int): Boolean {
+        return sharedPrefs.getBoolean(SHARED_PREFS_FULL_SCREEN_PREFIX + priority, defaultFullScreenAlert(priority))
+    }
+
+    fun setFullScreenAlert(priority: Int, enabled: Boolean) {
+        sharedPrefs.edit {
+            putBoolean(SHARED_PREFS_FULL_SCREEN_PREFIX + priority, enabled)
+        }
+    }
+
+    fun getWakeDurationSeconds(priority: Int): Int {
+        return sharedPrefs.getInt(SHARED_PREFS_WAKE_DURATION_PREFIX + priority, WAKE_DURATION_DEFAULT_SECONDS)
+    }
+
+    fun setWakeDurationSeconds(priority: Int, seconds: Int) {
+        sharedPrefs.edit {
+            putInt(SHARED_PREFS_WAKE_DURATION_PREFIX + priority, seconds)
+        }
+    }
+
+    fun getCardDensity(): Int {
+        return sharedPrefs.getInt(SHARED_PREFS_CARD_DENSITY, CARD_DENSITY_COMFORTABLE)
+    }
+
+    fun setCardDensity(density: Int) {
+        sharedPrefs.edit {
+            putInt(SHARED_PREFS_CARD_DENSITY, density)
+        }
+    }
+
+    fun getTimeFormat(): Int {
+        return sharedPrefs.getInt(SHARED_PREFS_TIME_FORMAT, TIME_FORMAT_EXACT_SYSTEM)
+    }
+
+    fun setTimeFormat(format: Int) {
+        sharedPrefs.edit {
+            putInt(SHARED_PREFS_TIME_FORMAT, format)
+        }
+    }
+
+    fun getCardQuickActions(): Boolean {
+        return sharedPrefs.getBoolean(SHARED_PREFS_CARD_QUICK_ACTIONS, true)
+    }
+
+    fun setCardQuickActions(enabled: Boolean) {
+        sharedPrefs.edit {
+            putBoolean(SHARED_PREFS_CARD_QUICK_ACTIONS, enabled)
+        }
+    }
+
+    fun getAutoClearOnOpen(): Boolean {
+        return sharedPrefs.getBoolean(SHARED_PREFS_AUTO_CLEAR_ON_OPEN, true)
+    }
+
+    fun setAutoClearOnOpen(enabled: Boolean) {
+        sharedPrefs.edit {
+            putBoolean(SHARED_PREFS_AUTO_CLEAR_ON_OPEN, enabled)
+        }
+    }
+
+    // Effective "auto-clear on open" for a subscription: per-channel override, otherwise the global setting
+    fun isAutoClearOnOpen(subscription: Subscription): Boolean {
+        return when (subscription.autoClearOverride) {
+            AUTO_CLEAR_MANUAL -> false
+            AUTO_CLEAR_ON_OPEN -> true
+            else -> getAutoClearOnOpen()
+        }
     }
 
     fun markAsDeletedIfOlderThan(subscriptionId: Long, olderThanTimestamp: Long) {
@@ -328,30 +463,27 @@ class Repository(private val sharedPrefs: SharedPreferences, database: Database)
         }
     }
 
+    // The app is dark-only: the executive dark palette is the single design system, so the stored
+    // theme preference is ignored (kept in the backup format for compatibility).
     fun setDarkMode(mode: Int) {
-        if (mode == AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM) {
-            sharedPrefs.edit {
-                remove(SHARED_PREFS_DARK_MODE)
-            }
-        } else {
-            sharedPrefs.edit {
-                putInt(SHARED_PREFS_DARK_MODE, mode)
-            }
+        sharedPrefs.edit {
+            putInt(SHARED_PREFS_DARK_MODE, AppCompatDelegate.MODE_NIGHT_YES)
         }
     }
 
     fun getDarkMode(): Int {
-        return sharedPrefs.getInt(SHARED_PREFS_DARK_MODE, AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM)
+        return AppCompatDelegate.MODE_NIGHT_YES
     }
 
+    // Dynamic (wallpaper-based) colors are disabled: they would override the curated palette
     fun setDynamicColorsEnabled(enabled: Boolean) {
         sharedPrefs.edit(commit = true) {
-            putBoolean(SHARED_PREFS_DYNAMIC_COLORS, enabled)
+            putBoolean(SHARED_PREFS_DYNAMIC_COLORS, false)
         }
     }
 
     fun getDynamicColorsEnabled(): Boolean {
-        return sharedPrefs.getBoolean(SHARED_PREFS_DYNAMIC_COLORS, false)
+        return false
     }
 
     fun setConnectionProtocol(connectionProtocol: String) {
@@ -561,6 +693,9 @@ class Repository(private val sharedPrefs: SharedPreferences, database: Database)
                 upAppId = s.upAppId,
                 upConnectorToken = s.upConnectorToken,
                 displayName = s.displayName,
+                accentColor = s.accentColor,
+                autoClearOverride = s.autoClearOverride,
+                alertModeOverride = s.alertModeOverride,
                 totalCount = s.totalCount,
                 newCount = s.newCount,
                 lastActive = s.lastActive,
@@ -588,6 +723,9 @@ class Repository(private val sharedPrefs: SharedPreferences, database: Database)
             upAppId = s.upAppId,
             upConnectorToken = s.upConnectorToken,
             displayName = s.displayName,
+            accentColor = s.accentColor,
+            autoClearOverride = s.autoClearOverride,
+            alertModeOverride = s.alertModeOverride,
             totalCount = s.totalCount,
             newCount = s.newCount,
             lastActive = s.lastActive,
@@ -668,6 +806,31 @@ class Repository(private val sharedPrefs: SharedPreferences, database: Database)
         const val SHARED_PREFS_LAST_TOPICS = "LastTopics"
 
         private const val LAST_TOPICS_COUNT = 3
+
+        const val SHARED_PREFS_WAKE_SCREEN_PREFIX = "WakeScreenPriority" // + priority (1..5)
+        const val SHARED_PREFS_FULL_SCREEN_PREFIX = "FullScreenPriority" // + priority (1..5)
+        const val SHARED_PREFS_WAKE_DURATION_PREFIX = "WakeDurationPriority" // + priority (1..5)
+        const val SHARED_PREFS_CARD_DENSITY = "CardDensity"
+        const val SHARED_PREFS_TIME_FORMAT = "TimeFormat"
+        const val SHARED_PREFS_CARD_QUICK_ACTIONS = "CardQuickActions"
+        const val SHARED_PREFS_AUTO_CLEAR_ON_OPEN = "AutoClearOnOpen"
+
+        const val ACTIVE_FEED_LIMIT = 50
+        const val WAKE_DURATION_DEFAULT_SECONDS = 10
+        val WAKE_DURATION_OPTIONS_SECONDS = listOf(5, 10, 15)
+        const val CARD_DENSITY_COMFORTABLE = 0
+        const val CARD_DENSITY_COMPACT = 1
+        const val TIME_FORMAT_RELATIVE = 0
+        const val TIME_FORMAT_EXACT_SYSTEM = 1
+        const val TIME_FORMAT_EXACT_12H = 2
+        const val TIME_FORMAT_EXACT_24H = 3
+        const val PRIORITY_MIN = 1
+        const val PRIORITY_LOW = 2
+        const val PRIORITY_DEFAULT = 3
+        const val PRIORITY_HIGH = 4
+        const val PRIORITY_URGENT = 5
+        fun defaultWakeScreen(priority: Int): Boolean = priority >= PRIORITY_DEFAULT
+        fun defaultFullScreenAlert(priority: Int): Boolean = priority >= PRIORITY_URGENT
 
         const val MIN_PRIORITY_USE_GLOBAL = 0
         const val MIN_PRIORITY_ANY = 1

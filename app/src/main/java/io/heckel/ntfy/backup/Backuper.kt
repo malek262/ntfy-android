@@ -8,6 +8,8 @@ import com.google.gson.annotations.SerializedName
 import com.google.gson.stream.JsonReader
 import io.heckel.ntfy.R
 import io.heckel.ntfy.app.Application
+import io.heckel.ntfy.db.ALERT_MODE_USE_GLOBAL
+import io.heckel.ntfy.db.AUTO_CLEAR_USE_GLOBAL
 import io.heckel.ntfy.db.Repository
 import io.heckel.ntfy.firebase.FirebaseMessenger
 import io.heckel.ntfy.msg.NotificationService
@@ -121,6 +123,9 @@ class Backuper(val context: Context) {
                     upAppId = s.upAppId,
                     upConnectorToken = s.upConnectorToken,
                     displayName = s.displayName,
+                    accentColor = s.accentColor,
+                    autoClearOverride = s.autoClearOverride ?: AUTO_CLEAR_USE_GLOBAL,
+                    alertModeOverride = s.alertModeOverride ?: ALERT_MODE_USE_GLOBAL,
                 )
                 repository.addSubscription(subscription)
 
@@ -204,7 +209,11 @@ class Backuper(val context: Context) {
                     icon = icon,
                     actions = actions,
                     attachment = attachment,
-                    deleted = n.deleted
+                    deleted = n.deleted,
+                    isRead = n.isRead ?: false,
+                    readAt = n.readAt ?: 0,
+                    isAcknowledged = n.isAcknowledged ?: false,
+                    isArchived = n.isArchived ?: false
                 ))
             } catch (e: Exception) {
                 Log.w(TAG, "Unable to restore notification ${n.id}: ${e.message}. Ignoring.", e)
@@ -302,7 +311,10 @@ class Backuper(val context: Context) {
                 icon = s.icon,
                 upAppId = s.upAppId,
                 upConnectorToken = s.upConnectorToken,
-                displayName = s.displayName
+                displayName = s.displayName,
+                accentColor = s.accentColor,
+                autoClearOverride = s.autoClearOverride,
+                alertModeOverride = s.alertModeOverride
             )
         }
     }
@@ -362,7 +374,11 @@ class Backuper(val context: Context) {
                 icon = icon,
                 actions = actions,
                 attachment = attachment,
-                deleted = n.deleted
+                deleted = n.deleted,
+                isRead = n.isRead,
+                readAt = n.readAt,
+                isAcknowledged = n.isAcknowledged,
+                isArchived = n.isArchived
             )
         }
     }
@@ -443,7 +459,10 @@ data class Subscription(
     val icon: String?,
     val upAppId: String?,
     val upConnectorToken: String?,
-    val displayName: String?
+    val displayName: String?,
+    val accentColor: String? = null,
+    val autoClearOverride: Int? = null,
+    val alertModeOverride: Int? = null
 )
 
 data class Notification(
@@ -461,7 +480,11 @@ data class Notification(
     val icon: Icon?,
     val actions: List<Action>?,
     val attachment: Attachment?,
-    val deleted: Boolean
+    val deleted: Boolean,
+    val isRead: Boolean? = null,
+    val readAt: Long? = null,
+    val isAcknowledged: Boolean? = null,
+    val isArchived: Boolean? = null
 )
 
 data class Action(
