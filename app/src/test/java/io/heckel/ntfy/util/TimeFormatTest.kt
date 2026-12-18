@@ -62,7 +62,9 @@ class TimeFormatTest {
 
     @Test
     fun acrossLeapDayBoundaryIsYesterday() {
-        assertEquals(DayGroup.YESTERDAY, TimeFormat.dayGroup(ts(2024, 2, 28, 23, 0), ts(2024, 3, 1, 0, 10), utc))
+        // 2024 is a leap year: Feb 29 is the day before Mar 1, Feb 28 is two days before
+        assertEquals(DayGroup.YESTERDAY, TimeFormat.dayGroup(ts(2024, 2, 29, 23, 0), ts(2024, 3, 1, 0, 10), utc))
+        assertEquals(DayGroup.OLDER, TimeFormat.dayGroup(ts(2024, 2, 28, 23, 0), ts(2024, 3, 1, 0, 10), utc))
     }
 
     @Test
