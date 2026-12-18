@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+    <!-- Shared strings of the executive dark redesign (reader, inbox, design system) -->
+    <string name="exec_time_today">Today</string>
+    <string name="exec_time_yesterday">Yesterday</string>
+
+    <string name="exec_priority_urgent">Urgent</string>
+    <string name="exec_priority_high">High</string>
+    <string name="exec_priority_default">Default</string>
+    <string name="exec_priority_low">Low</string>
+    <string name="exec_priority_min">Min</string>
+
+    <string name="exec_reader_acknowledge">Acknowledge</string>
+    <string name="exec_reader_copy">Copy</string>
+    <string name="exec_reader_share">Share</string>
+    <string name="exec_reader_attachment_open">Open</string>
+    <string name="exec_reader_attachment_download">Download</string>
+    <string name="exec_reader_attachment_downloading">Downloading attachment</string>
+    <string name="exec_reader_attachment_open_failed">Unable to open attachment</string>
+
+    <string name="exec_acknowledged_toast">Acknowledged</string>
+    <string name="exec_snoozed_toast">Snoozed for %1$d minutes</string>
+    <string name="exec_copied_toast">Copied</string>
+
+    <string name="exec_accent_default">Default</string>
+    <string name="exec_accent_slate">Slate</string>
+    <string name="exec_accent_sage">Sage</string>
+    <string name="exec_accent_sand">Sand</string>
+    <string name="exec_accent_clay">Clay</string>
+    <string name="exec_accent_terracotta">Terracotta</string>
+    <string name="exec_accent_rose">Rose</string>
+    <string name="exec_accent_olive">Olive</string>
+    <string name="exec_accent_sea">Sea</string>
+</resources>

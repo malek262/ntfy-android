@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Strings of the redesigned channel screen (ui/DetailActivity) and the per-channel options
+     sheet (ui/ChannelOptionsSheet). -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+
+    <!-- Header: segmented switcher + customize button -->
+    <string name="channel_tab_active">Active (%1$d)</string>
+    <string name="channel_tab_history">History</string>
+    <string name="channel_customize">Customize</string>
+    <string name="channel_customize_description">Customize channel</string>
+    <string name="channel_acknowledge_all">Acknowledge all</string>
+    <string name="channel_acknowledge_all_toast">All notifications acknowledged</string>
+
+    <!-- Empty states -->
+    <string name="channel_active_empty_title">All caught up</string>
+    <string name="channel_active_empty_subtitle">No unacknowledged notifications</string>
+    <string name="channel_history_empty_title">No history yet</string>
+    <string name="channel_history_empty_subtitle">Acknowledged notifications appear here</string>
+
+    <!-- History search -->
+    <string name="channel_search_hint">Search history</string>
+    <string name="channel_search_clear_description">Clear search</string>
+
+    <!-- Notification card -->
+    <string name="channel_card_read_full">Read full message</string>
+    <string name="channel_card_acknowledge">Acknowledge</string>
+    <string name="channel_card_copy">Copy</string>
+    <string name="channel_card_snooze">Snooze</string>
+    <string name="channel_card_copy_label">notification</string>
+
+    <!-- Channel options sheet -->
+    <string name="channel_options_title">Channel options</string>
+    <string name="channel_options_display_name_label">Display name</string>
+    <string name="channel_options_display_name_hint">Display name</string>
+    <string name="channel_options_display_name_helper">Shown instead of the topic everywhere in the app</string>
+    <string name="channel_options_accent_label">Accent color</string>
+    <string name="channel_options_accent_default">Default</string>
+    <string name="channel_options_auto_clear_label">Auto-clear on open</string>
+    <string name="channel_options_auto_clear_global">Use global</string>
+    <string name="channel_options_auto_clear_on_open">Auto-clear on open</string>
+    <string name="channel_options_auto_clear_manual">Require manual acknowledge</string>
+    <string name="channel_options_alert_mode_label">Screen wake &amp; alert mode</string>
+    <string name="channel_options_alert_mode_global">Use global</string>
+    <string name="channel_options_alert_mode_always_wake">Always wake</string>
+    <string name="channel_options_alert_mode_full_screen">Full-screen only</string>
+    <string name="channel_options_alert_mode_silent">Silent</string>
+    <string name="channel_options_topic_label">Topic</string>
+    <string name="channel_options_topic_copy">Copy</string>
+    <string name="channel_options_topic_copy_label">Topic</string>
+    <string name="channel_options_option_selected_description">Selected</string>
+
+</resources>

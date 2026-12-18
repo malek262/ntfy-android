@@ -3,27 +3,27 @@ package io.heckel.ntfy.ui
 import android.app.AlertDialog
 import android.content.Intent
 import android.content.Intent.ACTION_VIEW
+import android.content.res.ColorStateList
 import android.net.Uri
 import android.os.Bundle
-import android.text.Html
 import android.view.Menu
 import android.view.MenuItem
 import android.view.View
 import android.widget.EditText
-import android.widget.ImageView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.view.ActionMode
-import androidx.appcompat.widget.SearchView
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.core.view.isVisible
 import androidx.core.view.updatePadding
+import androidx.core.widget.doAfterTextChanged
+import android.graphics.drawable.GradientDrawable
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.RecyclerView
@@ -33,6 +33,8 @@ import com.google.android.material.snackbar.Snackbar
 import io.heckel.ntfy.BuildConfig
 import io.heckel.ntfy.R
 import io.heckel.ntfy.app.Application
+import io.heckel.ntfy.db.ALERT_MODE_USE_GLOBAL
+import io.heckel.ntfy.db.AUTO_CLEAR_USE_GLOBAL
 import io.heckel.ntfy.db.Notification
 import io.heckel.ntfy.db.Repository
 import io.heckel.ntfy.db.Subscription
@@ -60,8 +62,8 @@ import java.util.Date
 import kotlin.random.Random
 import androidx.core.view.size
 import androidx.core.view.get
-import androidx.core.net.toUri
 import com.google.android.material.floatingactionbutton.FloatingActionButton
+import com.google.android.material.card.MaterialCardView
 import com.google.android.material.textfield.TextInputEditText
 import android.widget.ImageButton
 import com.google.android.material.color.MaterialColors
@@ -95,11 +97,25 @@ class DetailActivity : AppCompatActivity(), NotificationFragment.NotificationSet
     private lateinit var messageBarPublishButton: FloatingActionButton
     private lateinit var messageBarExpandButton: ImageButton
 
-    // Search state
-    private var searchView: SearchView? = null
-    private var isSearchActive: Boolean = false
     private lateinit var toolbar: com.google.android.material.appbar.MaterialToolbar
     private var toolbarTextColor: Int = 0
+
+    // Channel header (Active/History switcher + Customize) and History search field
+    private lateinit var switcherContainer: View
+    private lateinit var tabActiveView: TextView
+    private lateinit var tabHistoryView: TextView
+    private lateinit var customizeButton: TextView
+    private lateinit var searchBox: View
+    private lateinit var searchField: EditText
+    private lateinit var searchClearButton: ImageButton
+    private var showingHistory: Boolean = false
+    private lateinit var noEntriesView: View
+    private lateinit var emptyTitleView: TextView
+    private lateinit var emptySubtitleView: TextView
+    private var activeNotifications: List<Notification> = emptyList()
+    private var historyNotifications: List<Notification> = emptyList()
+    private var historyLoaded = false
+    private var cardPrefsSignature = 0
 
     // Action mode stuff
     private var actionMode: ActionMode? = null
@@ -186,10 +202,6 @@ class DetailActivity : AppCompatActivity(), NotificationFragment.NotificationSet
         // Show 'Back' button
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
 
-        // Hide links that lead to payments, see https://github.com/binwiederhier/ntfy/issues/1463
-        val howToLink = findViewById<TextView>(R.id.detail_how_to_link)
-        howToLink.isVisible = BuildConfig.PAYMENT_LINKS_AVAILABLE
-
         // Handle direct deep links to topic "ntfy://..."
         val url = intent?.data
         if (intent?.action == ACTION_VIEW && url != null) {
@@ -216,7 +228,7 @@ class DetailActivity : AppCompatActivity(), NotificationFragment.NotificationSet
         lifecycleScope.launch(Dispatchers.IO) {
             var subscription = repository.getSubscription(baseUrl, topic)
             if (subscription == null) {
-                val instant = baseUrl != appBaseUrl
+                val instant = !BuildConfig.FIREBASE_AVAILABLE || baseUrl != appBaseUrl
                 subscription = Subscription(
                     id = randomSubscriptionId(),
                     baseUrl = baseUrl,
@@ -232,6 +244,9 @@ class DetailActivity : AppCompatActivity(), NotificationFragment.NotificationSet
                     upAppId = null,
                     upConnectorToken = null,
                     displayName = displayName,
+                    accentColor = null,
+                    autoClearOverride = AUTO_CLEAR_USE_GLOBAL,
+                    alertModeOverride = ALERT_MODE_USE_GLOBAL,
                     totalCount = 0,
                     newCount = 0,
                     lastActive = Date().time/1000
@@ -287,15 +302,7 @@ class DetailActivity : AppCompatActivity(), NotificationFragment.NotificationSet
         subscriptionMutedUntil = intent.getLongExtra(MainActivity.EXTRA_SUBSCRIPTION_MUTED_UNTIL, 0L)
 
         // Set title
-        val subscriptionBaseUrl = intent.getStringExtra(MainActivity.EXTRA_SUBSCRIPTION_BASE_URL) ?: return
-        val topicUrl = topicShortUrl(subscriptionBaseUrl, subscriptionTopic)
         title = subscriptionDisplayName
-
-        // Set "how to instructions"
-        val howToExample: TextView = findViewById(R.id.detail_how_to_example)
-        val howToText = getString(R.string.detail_how_to_example, topicUrl)
-        howToExample.linksClickable = true
-        howToExample.text = Html.fromHtml(howToText, Html.FROM_HTML_MODE_LEGACY)
 
         // Swipe to refresh
         mainListContainer = findViewById(R.id.detail_notification_list_container)
@@ -303,7 +310,6 @@ class DetailActivity : AppCompatActivity(), NotificationFragment.NotificationSet
         mainListContainer.setColorSchemeColors(Colors.swipeToRefreshColor(this))
 
         // Update main list based on viewModel (& its datasource/livedata)
-        val noEntriesText: View = findViewById(R.id.detail_no_notifications)
         val onNotificationClick = { n: Notification -> onNotificationClick(n) }
         val onNotificationLongClick = { n: Notification -> onNotificationLongClick(n) }
 
@@ -319,36 +325,26 @@ class DetailActivity : AppCompatActivity(), NotificationFragment.NotificationSet
             insets
         }
 
-        // Observe filtered notifications (filtered by search query)
-        val noSearchResultsText: TextView = findViewById(R.id.detail_no_notifications_text)
-        val howToIntro: View = findViewById(R.id.detail_how_to_intro)
-        val howToLink: View = findViewById(R.id.detail_how_to_link)
-        viewModel.listFiltered(subscriptionId).observe(this) {
-            it?.let { notifications ->
-                // Show list view
-                adapter.submitList(notifications.toMutableList())
-                if (notifications.isEmpty()) {
-                    mainListContainer.visibility = View.GONE
-                    noEntriesText.visibility = View.VISIBLE
-                    // Show different text based on whether we're searching or not
-                    if (isSearchActive && viewModel.hasSearchQuery()) {
-                        noSearchResultsText.text = getString(R.string.detail_no_search_results)
-                        howToIntro.visibility = View.GONE
-                        howToExample.visibility = View.GONE
-                        howToLink.visibility = View.GONE
-                    } else {
-                        noSearchResultsText.text = getString(R.string.detail_no_notifications_text)
-                        howToIntro.visibility = View.VISIBLE
-                        howToExample.visibility = View.VISIBLE
-                        howToLink.visibility = if (BuildConfig.PAYMENT_LINKS_AVAILABLE) View.VISIBLE else View.GONE
-                    }
-                } else {
-                    mainListContainer.visibility = View.VISIBLE
-                    noEntriesText.visibility = View.GONE
-                }
+        setupChannelHeader()
 
-                // Cancel notifications that still have popups
-                maybeCancelNotificationPopups(notifications)
+        // Active tab: unacknowledged notifications, newest first
+        viewModel.listActive(subscriptionId).observe(this) { notifications ->
+            activeNotifications = notifications ?: emptyList()
+            updateActiveTabLabel()
+            showHideAcknowledgeAllMenuItem()
+            if (!showingHistory) {
+                renderCurrentTab()
+            }
+            // Cancel notifications that still have popups
+            maybeCancelNotificationPopups(activeNotifications)
+        }
+
+        // History tab: acknowledged/archived notifications, filtered by the search query
+        viewModel.listHistoryFiltered(subscriptionId).observe(this) { notifications ->
+            historyNotifications = notifications ?: emptyList()
+            historyLoaded = true
+            if (showingHistory) {
+                renderCurrentTab()
             }
         }
 
@@ -357,8 +353,21 @@ class DetailActivity : AppCompatActivity(), NotificationFragment.NotificationSet
             override fun onMove(recyclerView: RecyclerView, viewHolder: RecyclerView.ViewHolder, target: RecyclerView.ViewHolder): Boolean {
                 return false
             }
+            override fun getSwipeDirs(recyclerView: RecyclerView, viewHolder: RecyclerView.ViewHolder): Int {
+                // Date separators cannot be swiped
+                val position = viewHolder.absoluteAdapterPosition
+                if (position == RecyclerView.NO_POSITION || adapter.notificationAt(position) == null) {
+                    return 0
+                }
+                return super.getSwipeDirs(recyclerView, viewHolder)
+            }
             override fun onSwiped(viewHolder: RecyclerView.ViewHolder, swipeDir: Int) {
-                val notification = adapter.get(viewHolder.absoluteAdapterPosition)
+                val position = viewHolder.absoluteAdapterPosition
+                val notification = if (position != RecyclerView.NO_POSITION) adapter.notificationAt(position) else null
+                if (notification == null) {
+                    adapter.notifyItemChanged(position.coerceAtLeast(0))
+                    return
+                }
                 lifecycleScope.launch(Dispatchers.IO) {
                     repository.markAsDeleted(notification.id)
                 }
@@ -407,6 +416,177 @@ class DetailActivity : AppCompatActivity(), NotificationFragment.NotificationSet
 
         // Setup FAB and message bar
         setupPublishUI()
+
+        // Optionally start on the History tab
+        if (intent.getBooleanExtra(EXTRA_OPEN_HISTORY, false)) {
+            showTab(history = true)
+        } else {
+            showTab(history = false)
+        }
+    }
+
+    private fun setupChannelHeader() {
+        switcherContainer = findViewById(R.id.detail_channel_switcher)
+        tabActiveView = findViewById(R.id.detail_channel_tab_active)
+        tabHistoryView = findViewById(R.id.detail_channel_tab_history)
+        customizeButton = findViewById(R.id.detail_channel_customize)
+        searchBox = findViewById(R.id.detail_channel_search_box)
+        searchField = findViewById(R.id.detail_channel_search)
+        searchClearButton = findViewById(R.id.detail_channel_search_clear)
+
+        // Segmented container: nested surface, 1dp border, fully rounded, 3dp padding
+        switcherContainer.background = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = Design.dp(this@DetailActivity, 100).toFloat()
+            setColor(Design.surfaceNested(this@DetailActivity))
+            setStroke(Design.dp(this@DetailActivity, 1), Design.border(this@DetailActivity))
+        }
+        tabActiveView.setOnClickListener { showTab(history = false) }
+        tabHistoryView.setOnClickListener { showTab(history = true) }
+
+        customizeButton.background = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = Design.dp(this@DetailActivity, 100).toFloat()
+            setStroke(Design.dp(this@DetailActivity, 1), Design.border(this@DetailActivity))
+        }
+        customizeButton.setOnClickListener {
+            ChannelOptionsSheet.show(supportFragmentManager, subscriptionId)
+        }
+
+        // History search field: nested surface, 1dp border, 10dp radius
+        searchBox.background = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = Design.dp(this@DetailActivity, 10).toFloat()
+            setColor(Design.surfaceNested(this@DetailActivity))
+            setStroke(Design.dp(this@DetailActivity, 1), Design.border(this@DetailActivity))
+        }
+        searchField.doAfterTextChanged { text ->
+            val query = text?.toString().orEmpty()
+            searchClearButton.isVisible = query.isNotEmpty()
+            viewModel.setSearchQuery(query)
+        }
+        searchClearButton.setColorFilter(Design.textSecondary(this))
+        searchClearButton.setOnClickListener { searchField.setText("") }
+
+        noEntriesView = findViewById(R.id.detail_no_notifications)
+        emptyTitleView = findViewById(R.id.detail_no_notifications_text)
+        emptySubtitleView = findViewById(R.id.detail_no_notifications_subtitle)
+    }
+
+    private fun showTab(history: Boolean) {
+        showingHistory = history
+        adapter.activeTab = !history
+
+        tabActiveView.background = segmentBackground(selected = !history)
+        tabHistoryView.background = segmentBackground(selected = history)
+        tabActiveView.setTextColor(if (history) Design.textSecondary(this) else Design.textPrimary(this))
+        tabHistoryView.setTextColor(if (history) Design.textPrimary(this) else Design.textSecondary(this))
+
+        searchBox.isVisible = history
+        if (!history) {
+            // The search query only applies to the History tab
+            if (searchField.text?.isNotEmpty() == true) {
+                searchField.setText("")
+            } else {
+                viewModel.setSearchQuery("")
+                searchClearButton.isVisible = false
+            }
+        }
+
+        updateActiveTabLabel()
+        // Wait for the first history emission instead of flashing the empty state
+        if (!history || historyLoaded) {
+            renderCurrentTab()
+        }
+        showHideAcknowledgeAllMenuItem()
+    }
+
+    private fun updateActiveTabLabel() {
+        tabActiveView.text = getString(R.string.channel_tab_active, activeNotifications.size)
+    }
+
+    // Selected segment: raised surface with a hairline border, fully rounded; unselected segments
+    // are transparent
+    private fun segmentBackground(selected: Boolean): GradientDrawable? {
+        if (!selected) return null
+        return GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = Design.dp(this@DetailActivity, 100).toFloat()
+            setColor(Design.surface(this@DetailActivity))
+            setStroke(Design.dp(this@DetailActivity, 1), Design.border(this@DetailActivity))
+        }
+    }
+
+    private fun renderCurrentTab() {
+        val notifications = if (showingHistory) historyNotifications else activeNotifications
+        val items = buildItems(notifications)
+        adapter.submitList(items)
+
+        if (items.isEmpty()) {
+            mainListContainer.visibility = View.GONE
+            noEntriesView.visibility = View.VISIBLE
+            if (showingHistory) {
+                emptyTitleView.text = getString(R.string.channel_history_empty_title)
+                emptySubtitleView.text = getString(
+                    if (viewModel.hasSearchQuery()) R.string.detail_no_search_results else R.string.channel_history_empty_subtitle
+                )
+            } else {
+                emptyTitleView.text = getString(R.string.channel_active_empty_title)
+                emptySubtitleView.text = getString(R.string.channel_active_empty_subtitle)
+            }
+        } else {
+            mainListContainer.visibility = View.VISIBLE
+            noEntriesView.visibility = View.GONE
+        }
+    }
+
+    // Notification cards with a date separator row whenever the day changes
+    private fun buildItems(notifications: List<Notification>): List<DetailItem> {
+        val items = mutableListOf<DetailItem>()
+        var lastLabel: String? = null
+        notifications.forEach { notification ->
+            val label = Design.dayLabel(this, notification.timestamp)
+            if (label != lastLabel) {
+                items.add(DetailItem.DateSeparator(label))
+                lastLabel = label
+            }
+            items.add(DetailItem.Card(notification))
+        }
+        return items
+    }
+
+    private fun showHideAcknowledgeAllMenuItem() {
+        if (!this::menu.isInitialized) return
+        runOnUiThread {
+            menu.findItem(R.id.detail_menu_acknowledge_all)?.isVisible =
+                !showingHistory && activeNotifications.isNotEmpty()
+        }
+    }
+
+    private fun onAcknowledgeAllClick() {
+        Log.d(TAG, "Acknowledging all active notifications for ${topicShortUrl(subscriptionBaseUrl, subscriptionTopic)}")
+        lifecycleScope.launch(Dispatchers.IO) {
+            InboxActions.acknowledgeAll(applicationContext, repository, subscriptionId)
+        }
+        Toast
+            .makeText(this, getString(R.string.channel_acknowledge_all_toast), Toast.LENGTH_SHORT)
+            .show()
+    }
+
+    // The message bar layout is shared; only its tokens are applied here
+    private fun styleMessageBar() {
+        val card = messageBar.findViewById<MaterialCardView>(R.id.message_bar_card)
+        card.radius = Design.dp(this, 100).toFloat()
+        card.setCardBackgroundColor(Design.surface(this))
+        card.setStrokeWidth(Design.dp(this, 1))
+        card.setStrokeColor(Design.border(this))
+
+        messageBarText.setTextColor(Design.textPrimary(this))
+        messageBarText.setHintTextColor(Design.textMetadata(this))
+        messageBarExpandButton.setColorFilter(Design.textSecondary(this))
+
+        messageBarPublishButton.backgroundTintList = ColorStateList.valueOf(Design.accent(this))
+        messageBarPublishButton.imageTintList = ColorStateList.valueOf(Design.textOnAccent(this))
     }
 
     private fun setupPublishUI() {
@@ -415,6 +595,7 @@ class DetailActivity : AppCompatActivity(), NotificationFragment.NotificationSet
         messageBarText = messageBar.findViewById(R.id.message_bar_text)
         messageBarPublishButton = messageBar.findViewById(R.id.message_bar_publish_button)
         messageBarExpandButton = messageBar.findViewById(R.id.message_bar_expand_button)
+        styleMessageBar()
 
         // Message bar enabled: Show message bar, hide FAB
         if (repository.getMessageBarEnabled()) {
@@ -528,6 +709,12 @@ class DetailActivity : AppCompatActivity(), NotificationFragment.NotificationSet
 
     override fun onResume() {
         super.onResume()
+        // Rebind the cards when density, quick action or time format preferences changed in settings
+        val signature = listOf(repository.getCardDensity(), repository.getCardQuickActions(), repository.getTimeFormat()).hashCode()
+        if (signature != cardPrefsSignature) {
+            cardPrefsSignature = signature
+            adapter.notifyDataSetChanged()
+        }
 
         // Mark as "open" so we don't send notifications while this is open
         repository.detailViewSubscriptionId.set(subscriptionId)
@@ -570,8 +757,7 @@ class DetailActivity : AppCompatActivity(), NotificationFragment.NotificationSet
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
         menuInflater.inflate(R.menu.menu_detail_action_bar, menu)
         this.menu = menu
-        
-        setupSearchView()
+
         showHideMenuItems()
 
         // Regularly check if "notification muted" time has passed
@@ -579,52 +765,6 @@ class DetailActivity : AppCompatActivity(), NotificationFragment.NotificationSet
         startNotificationMutedChecker()
 
         return true
-    }
-
-    private fun setupSearchView() {
-        val searchItem = menu.findItem(R.id.detail_menu_search)
-        searchView = searchItem?.actionView as? SearchView
-        searchView?.let { sv ->
-            sv.queryHint = getString(R.string.detail_menu_search_hint)
-            sv.maxWidth = Integer.MAX_VALUE // Make SearchView expand fully
-            
-            // Tint SearchView icons and text
-            val searchIcon = sv.findViewById<ImageView>(androidx.appcompat.R.id.search_button)
-            val closeIcon = sv.findViewById<ImageView>(androidx.appcompat.R.id.search_close_btn)
-            val searchEditText = sv.findViewById<EditText>(androidx.appcompat.R.id.search_src_text)
-            searchIcon?.setColorFilter(toolbarTextColor)
-            closeIcon?.setColorFilter(toolbarTextColor)
-            searchEditText?.setTextColor(toolbarTextColor)
-            searchEditText?.setHintTextColor(toolbarTextColor.and(0x80FFFFFF.toInt())) // 50% alpha
-            
-            // Handle query text changes
-            sv.setOnQueryTextListener(object : SearchView.OnQueryTextListener {
-                override fun onQueryTextSubmit(query: String?): Boolean {
-                    return false
-                }
-
-                override fun onQueryTextChange(newText: String?): Boolean {
-                    viewModel.setSearchQuery(newText ?: "")
-                    return true
-                }
-            })
-            
-            // Handle expand/collapse
-            searchItem.setOnActionExpandListener(object : MenuItem.OnActionExpandListener {
-                override fun onMenuItemActionExpand(item: MenuItem): Boolean {
-                    isSearchActive = true
-                    showHideMenuItems()
-                    return true
-                }
-
-                override fun onMenuItemActionCollapse(item: MenuItem): Boolean {
-                    viewModel.setSearchQuery("")
-                    isSearchActive = false
-                    showHideMenuItems()
-                    return true
-                }
-            })
-        }
     }
 
     private fun showHideMenuItems() {
@@ -645,15 +785,16 @@ class DetailActivity : AppCompatActivity(), NotificationFragment.NotificationSet
         showHideCopyMenuItems()
         showHideConnectionErrorMenuItem()
         showHideOtherMenuItems()
+        showHideAcknowledgeAllMenuItem()
     }
 
     private fun showHideOtherMenuItems() {
         if (!this::menu.isInitialized) return
         runOnUiThread {
-            menu.findItem(R.id.detail_menu_settings)?.isVisible = !isSearchActive
-            menu.findItem(R.id.detail_menu_clear)?.isVisible = !isSearchActive
-            menu.findItem(R.id.detail_menu_test)?.isVisible = !isSearchActive
-            menu.findItem(R.id.detail_menu_unsubscribe)?.isVisible = !isSearchActive
+            menu.findItem(R.id.detail_menu_settings)?.isVisible = true
+            menu.findItem(R.id.detail_menu_clear)?.isVisible = true
+            menu.findItem(R.id.detail_menu_test)?.isVisible = true
+            menu.findItem(R.id.detail_menu_unsubscribe)?.isVisible = true
         }
     }
 
@@ -713,6 +854,10 @@ class DetailActivity : AppCompatActivity(), NotificationFragment.NotificationSet
             }
             R.id.detail_menu_unsubscribe -> {
                 onDeleteClick()
+                true
+            }
+            R.id.detail_menu_acknowledge_all -> {
+                onAcknowledgeAllClick()
                 true
             }
             else -> super.onOptionsItemSelected(item)
@@ -834,18 +979,12 @@ class DetailActivity : AppCompatActivity(), NotificationFragment.NotificationSet
             val notificationsEnabledItem = menu.findItem(R.id.detail_menu_notifications_enabled)
             val notificationsDisabledUntilItem = menu.findItem(R.id.detail_menu_notifications_disabled_until)
             val notificationsDisabledForeverItem = menu.findItem(R.id.detail_menu_notifications_disabled_forever)
-            if (isSearchActive) {
-                notificationsEnabledItem?.isVisible = false
-                notificationsDisabledUntilItem?.isVisible = false
-                notificationsDisabledForeverItem?.isVisible = false
-            } else {
-                notificationsEnabledItem?.isVisible = subscriptionMutedUntil == 0L
-                notificationsDisabledForeverItem?.isVisible = subscriptionMutedUntil == 1L
-                notificationsDisabledUntilItem?.isVisible = subscriptionMutedUntil > 1L
-                if (subscriptionMutedUntil > 1L) {
-                    val formattedDate = formatDateShort(subscriptionMutedUntil)
-                    notificationsDisabledUntilItem?.title = getString(R.string.detail_menu_notifications_disabled_until, formattedDate)
-                }
+            notificationsEnabledItem?.isVisible = subscriptionMutedUntil == 0L
+            notificationsDisabledForeverItem?.isVisible = subscriptionMutedUntil == 1L
+            notificationsDisabledUntilItem?.isVisible = subscriptionMutedUntil > 1L
+            if (subscriptionMutedUntil > 1L) {
+                val formattedDate = formatDateShort(subscriptionMutedUntil)
+                notificationsDisabledUntilItem?.title = getString(R.string.detail_menu_notifications_disabled_until, formattedDate)
             }
         }
     }
@@ -855,7 +994,7 @@ class DetailActivity : AppCompatActivity(), NotificationFragment.NotificationSet
         runOnUiThread {
             // Hide links that lead to payments, see https://github.com/binwiederhier/ntfy/issues/1463
             val copyUrlItem = menu.findItem(R.id.detail_menu_copy_url)
-            copyUrlItem?.isVisible = !isSearchActive && (appBaseUrl != subscriptionBaseUrl || BuildConfig.PAYMENT_LINKS_AVAILABLE)
+            copyUrlItem?.isVisible = (appBaseUrl != subscriptionBaseUrl || BuildConfig.PAYMENT_LINKS_AVAILABLE)
         }
     }
 
@@ -865,7 +1004,7 @@ class DetailActivity : AppCompatActivity(), NotificationFragment.NotificationSet
             // Only show if there's an error for this subscription's base URL
             val connectionErrorItem = menu.findItem(R.id.detail_menu_connection_error)
             val hasError = repository.getConnectionDetails()[subscriptionBaseUrl]?.hasError() == true
-            connectionErrorItem?.isVisible = !isSearchActive && hasError
+            connectionErrorItem?.isVisible = hasError
         }
     }
 
@@ -935,21 +1074,9 @@ class DetailActivity : AppCompatActivity(), NotificationFragment.NotificationSet
     private fun onNotificationClick(notification: Notification) {
         if (actionMode != null) {
             handleActionModeClick(notification)
-        } else if (notification.click != "") {
-            try {
-                startActivity(Intent(ACTION_VIEW, notification.click.toUri()))
-            } catch (e: Exception) {
-                Log.w(TAG, "Cannot open click URL", e)
-                runOnUiThread {
-                    Toast
-                        .makeText(this@DetailActivity, getString(R.string.detail_item_cannot_open_url, e.message), Toast.LENGTH_LONG)
-                        .show()
-                }
-            }
         } else {
-            runOnUiThread {
-                copyToClipboard(this, "notification", decodeMessage(notification))
-            }
+            // The reader handles read/auto-clear; the card itself never archives anything
+            MessageReaderSheet.show(supportFragmentManager, notification.id)
         }
     }
 
@@ -1026,5 +1153,6 @@ class DetailActivity : AppCompatActivity(), NotificationFragment.NotificationSet
         const val EXTRA_SUBSCRIPTION_BASE_URL = "baseUrl"
         const val EXTRA_SUBSCRIPTION_TOPIC = "topic"
         const val EXTRA_SUBSCRIPTION_DISPLAY_NAME = "displayName"
+        const val EXTRA_OPEN_HISTORY = "openHistory"
     }
 }

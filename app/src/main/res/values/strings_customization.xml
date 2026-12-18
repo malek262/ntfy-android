@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+    <!-- Customization & behavior screen (ui/BehaviorSettingsActivity) -->
+
+    <string name="settings_customization_title">Customization &amp; behavior</string>
+    <string name="settings_customization_summary">Screen wake, full-screen alerts, inbox and card options</string>
+    <string name="settings_customization_behavior_key">customization_behavior</string>
+
+    <string name="settings_customization_section_alerts">Screen wake &amp; alerts</string>
+    <string name="settings_customization_section_inbox">Inbox</string>
+    <string name="settings_customization_section_cards">Cards</string>
+
+    <string name="settings_customization_wake_screen">Wake screen on arrival</string>
+    <string name="settings_customization_full_screen">Full-screen alert takeover</string>
+    <string name="settings_customization_wake_duration">Wake duration</string>
+    <string name="settings_customization_duration_seconds">%1$ds</string>
+    <string name="settings_customization_priority_number">P%1$d</string>
+
+    <string name="settings_customization_auto_clear">Auto-clear on open</string>
+    <string name="settings_customization_auto_clear_description">Move a message to History after you open and read it. When off, messages stay in Active until you tap Acknowledge.</string>
+    <string name="settings_customization_quick_actions">Quick action buttons on cards</string>
+    <string name="settings_customization_quick_actions_description">Show Acknowledge, Copy and Snooze directly on notification cards</string>
+
+    <string name="settings_customization_card_density">Card density</string>
+    <string name="settings_customization_density_comfortable">Comfortable</string>
+    <string name="settings_customization_density_compact">Compact</string>
+
+    <string name="settings_customization_date_time">Date &amp; time</string>
+    <string name="settings_customization_time_relative">Relative</string>
+    <string name="settings_customization_time_exact_12h">12h</string>
+    <string name="settings_customization_time_exact_24h">24h</string>
+    <string name="settings_customization_time_system">System</string>
+
+    <!-- Alert behavior screen: header -->
+    <string name="settings_behavior_title">Alert behavior</string>
+    <string name="settings_behavior_subtitle">Android wake &amp; takeover</string>
+    <string name="settings_behavior_back_description">Back</string>
+    <string name="settings_behavior_test_p5">Test P5</string>
+
+    <!-- Alert behavior screen: Android permissions -->
+    <string name="settings_behavior_section_permissions">Android permissions</string>
+    <string name="settings_behavior_permissions_ready">%1$d/3 READY</string>
+    <string name="settings_behavior_chip_overlay">Overlay</string>
+    <string name="settings_behavior_chip_dnd">DND Bypass</string>
+    <string name="settings_behavior_chip_unrestricted">Unrestricted</string>
+    <string name="settings_behavior_chip_not_ready">!</string>
+
+    <!-- Alert behavior screen: global override -->
+    <string name="settings_behavior_section_global">Global override</string>
+    <string name="settings_behavior_dnd_title">Override Do Not Disturb</string>
+    <string name="settings_behavior_dnd_subtitle">Ring P5 alerts even in silent mode</string>
+    <string name="settings_behavior_siren_title">Siren &amp; Vibration</string>
+    <string name="settings_behavior_siren_subtitle_on">Critical Loop • Strong Pulse</string>
+    <string name="settings_behavior_siren_subtitle_off">Single alert</string>
+
+    <!-- Alert behavior screen: priority rules -->
+    <string name="settings_behavior_section_priority">Priority rules (P5 → P2)</string>
+    <string name="settings_behavior_p5_title">Urgent Full-Screen Takeover</string>
+    <string name="settings_behavior_p5_subtitle">Incoming-call screen over lockscreen</string>
+    <string name="settings_behavior_wake_duration_label">Screen wake duration</string>
+    <string name="settings_behavior_p4_title">High • Wake Screen</string>
+    <string name="settings_behavior_p4_subtitle">Heads-up banner + %1$ds wake</string>
+    <string name="settings_behavior_p3_title">Default • Standard Shade</string>
+    <string name="settings_behavior_p3_subtitle_off">Standard sound without wake</string>
+    <string name="settings_behavior_p3_subtitle_on">Lights up the screen for %1$ds</string>
+    <string name="settings_behavior_p2_title">Low • Silent Delivery</string>
+    <string name="settings_behavior_p2_subtitle_off">No sound, no vibration</string>
+
+    <!-- Alert behavior screen: bottom navigation -->
+    <string name="settings_behavior_nav_inbox">Inbox</string>
+    <string name="settings_behavior_nav_urgent">Urgent</string>
+    <string name="settings_behavior_nav_behavior">Behavior</string>
+</resources>

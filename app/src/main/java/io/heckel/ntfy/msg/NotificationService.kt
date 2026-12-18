@@ -9,7 +9,9 @@ import android.media.AudioAttributes
 import android.media.AudioManager
 import android.media.RingtoneManager
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.os.PowerManager
 import android.widget.Toast
 import androidx.core.app.NotificationCompat
 import io.heckel.ntfy.R
@@ -17,6 +19,7 @@ import io.heckel.ntfy.db.*
 import io.heckel.ntfy.db.Notification
 import io.heckel.ntfy.ui.Colors
 import io.heckel.ntfy.ui.DetailActivity
+import io.heckel.ntfy.ui.FullScreenAlertActivity
 import io.heckel.ntfy.ui.MainActivity
 import io.heckel.ntfy.util.*
 import java.util.*
@@ -106,11 +109,79 @@ class NotificationService(val context: Context) {
         maybeAddCancelAction(builder, notification)
         maybeAddUserActions(builder, notification)
 
+        // Alert behavior: silent / wake screen / full-screen takeover. This block must never
+        // prevent the notification from being posted, so it is fully guarded.
+        try {
+            val priority = AlertBehavior.normalizePriority(notification.priority)
+            var alertMode = AlertBehavior.resolve(subscription.alertModeOverride, repository.getWakeScreen(priority), repository.getFullScreenAlert(priority))
+            if (alertMode == AlertMode.FULL_SCREEN && !canUseFullScreenIntent()) {
+                // Android 14+: without the "full-screen intent" permission the takeover would never show,
+                // so degrade to the wake behavior with a high-visibility notification instead of failing
+                Log.d(TAG, "Full-screen intent not permitted, falling back to wake behavior")
+                alertMode = AlertMode.WAKE
+            }
+            applyAlertBehavior(builder, notification, alertMode, priority, update)
+        } catch (e: Exception) {
+            Log.w(TAG, "Unable to apply alert behavior: ${e.message}", e)
+        }
+
         maybeCreateNotificationGroup(groupId, subscriptionGroupName(subscription))
         maybeCreateNotificationChannel(groupId, notification.priority)
         maybePlayInsistentSound(groupId, insistent)
 
         notificationManager.notify(notification.notificationId, builder.build())
+    }
+
+    private fun applyAlertBehavior(builder: NotificationCompat.Builder, notification: Notification, alertMode: AlertMode, priority: Int, update: Boolean) {
+        when (alertMode) {
+            AlertMode.FULL_SCREEN -> {
+                builder.setFullScreenIntent(fullScreenAlertPendingIntent(notification), true)
+                builder.setCategory(NotificationCompat.CATEGORY_ALARM)
+                builder.setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            }
+            AlertMode.WAKE -> {
+                builder.setCategory(NotificationCompat.CATEGORY_EVENT)
+                builder.setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                // Do not light up the screen again for updates of an already showing notification
+                if (!update) {
+                    wakeScreen(priority)
+                }
+            }
+            AlertMode.SILENT -> Unit // Regular notification, screen is not woken
+        }
+    }
+
+    private fun fullScreenAlertPendingIntent(notification: Notification): PendingIntent {
+        val intent = Intent(context, FullScreenAlertActivity::class.java).apply {
+            putExtra(EXTRA_NOTIFICATION_ID, notification.id)
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+        }
+        val requestCode = if (notification.notificationId != 0) notification.notificationId else notification.id.hashCode()
+        return PendingIntent.getActivity(context, requestCode, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+    }
+
+    private fun canUseFullScreenIntent(): Boolean {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            notificationManager.canUseFullScreenIntent()
+        } else {
+            true
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun wakeScreen(priority: Int) {
+        try {
+            val timeoutMillis = repository.getWakeDurationSeconds(priority) * 1000L
+            val powerManager = context.getSystemService(Context.POWER_SERVICE) as PowerManager
+            val wakeLock = powerManager.newWakeLock(
+                PowerManager.SCREEN_BRIGHT_WAKE_LOCK or PowerManager.ACQUIRE_CAUSES_WAKEUP,
+                WAKE_LOCK_TAG
+            )
+            wakeLock.setReferenceCounted(false)
+            wakeLock.acquire(timeoutMillis) // Released automatically after the timeout
+        } catch (e: Exception) {
+            Log.w(TAG, "Unable to wake screen: ${e.message}")
+        }
     }
 
     private fun maybeSetDeleteIntent(builder: NotificationCompat.Builder, insistent: Boolean) {
@@ -391,7 +462,7 @@ class NotificationService(val context: Context) {
                 val channel = NotificationChannel(channelId, context.getString(R.string.common_priority_max_name), NotificationManager.IMPORTANCE_HIGH) // IMPORTANCE_MAX does not exist
                 channel.enableLights(true)
                 channel.enableVibration(true)
-                channel.setBypassDnd(true)
+                channel.setBypassDnd(dndOverrideEnabled())
                 channel.vibrationPattern = longArrayOf(
                     pause, 100, pause, 100, pause, 100,
                     pause, 2000,
@@ -406,6 +477,25 @@ class NotificationService(val context: Context) {
         }
         channel.group = group
         notificationManager.createNotificationChannel(channel)
+    }
+
+    /** The user preference only takes effect once the app holds notification policy access. */
+    private fun dndOverrideEnabled(): Boolean {
+        return repository.getDndOverrideEnabled() && notificationManager.isNotificationPolicyAccessGranted()
+    }
+
+    /**
+     * Applies the "Override Do Not Disturb" preference to the max-priority channels that already
+     * exist (default group and every subscription group).
+     */
+    fun applyDndOverride() {
+        val bypass = dndOverrideEnabled()
+        notificationManager.notificationChannels
+            .filter { it.id.endsWith(GROUP_SUFFIX_PRIORITY_MAX) }
+            .forEach { channel ->
+                channel.setBypassDnd(bypass)
+                notificationManager.createNotificationChannel(channel)
+            }
     }
 
     private fun maybeDeleteNotificationChannel(group: String, priority: Int) {
@@ -532,6 +622,11 @@ class NotificationService(val context: Context) {
         const val BROADCAST_TYPE_DOWNLOAD_START = "io.heckel.ntfy.DOWNLOAD_ACTION_START"
         const val BROADCAST_TYPE_DOWNLOAD_CANCEL = "io.heckel.ntfy.DOWNLOAD_ACTION_CANCEL"
         const val BROADCAST_TYPE_USER_ACTION = "io.heckel.ntfy.USER_ACTION_RUN"
+
+        // Extra passed to FullScreenAlertActivity: the ntfy notification ID (Notification.id)
+        const val EXTRA_NOTIFICATION_ID = "io.heckel.ntfy.EXTRA_NOTIFICATION_ID"
+
+        private const val WAKE_LOCK_TAG = "ntfy:alert-wake"
 
         private const val TAG = "NtfyNotifService"
 

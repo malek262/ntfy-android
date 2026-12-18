@@ -1,5 +1,8 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
     <style name="AppTheme" parent="Theme.Material3.DayNight.NoActionBar">
+        <!-- Design-system typeface for body and label text; titles use the Space Grotesk families in res/font -->
+        <item name="android:fontFamily">@font/inter_regular</item>
+        <item name="fontFamily">@font/inter_regular</item>
         <item name="colorPrimary">@color/md_theme_primary</item>
         <item name="colorOnPrimary">@color/md_theme_onPrimary</item>
         <item name="colorPrimaryContainer">@color/md_theme_primaryContainer</item>
@@ -125,5 +128,23 @@
     <style name="Animation.App.FullScreenDialog" parent="Animation.AppCompat.Dialog">
         <item name="android:windowEnterAnimation">@anim/slide_in_bottom</item>
         <item name="android:windowExitAnimation">@anim/slide_out_bottom</item>
+    </style>
+
+    <!-- Full-message reader bottom sheet -->
+    <style name="ExecBottomSheetTheme" parent="ThemeOverlay.Material3.BottomSheetDialog">
+        <item name="bottomSheetStyle">@style/ExecBottomSheetStyle</item>
+    </style>
+
+    <style name="ExecBottomSheetStyle" parent="Widget.Material3.BottomSheet.Modal">
+        <item name="backgroundTint">@color/exec_surface</item>
+    </style>
+
+    <!-- Full-screen alert takeover -->
+    <style name="ExecAlertTheme" parent="AppTheme">
+        <item name="android:windowBackground">@color/exec_background</item>
+        <item name="android:windowShowWallpaper">false</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@color/exec_background</item>
+        <item name="android:windowLightStatusBar">false</item>
     </style>
 </resources>
