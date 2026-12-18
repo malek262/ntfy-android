@@ -2,104 +2,87 @@ package io.heckel.ntfy.ui
 
 import android.content.Context
 import android.content.res.ColorStateList
-import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
-import android.graphics.drawable.LayerDrawable
 import android.graphics.drawable.RippleDrawable
-import android.view.Gravity
-import androidx.core.content.ContextCompat
 import io.heckel.ntfy.R
 import io.heckel.ntfy.db.Notification
-import io.heckel.ntfy.db.Subscription
 
-/**
- * One entry of the "Active" feed on the Home screen: the notification plus the display name of the
- * channel it belongs to (resolved by the activity, since the notification itself only carries the
- * subscription id).
- */
+/** One notification row of the inbox plus the display name of the channel it belongs to. */
 data class HomeFeedItem(val notification: Notification, val channelName: String)
 
-/**
- * One row of the "Channels" list: the subscription, its newest notification (active or archived,
- * may be null) and whether the row is the last one, because the last row carries no divider.
- */
-data class HomeChannelItem(
-    val subscription: Subscription,
-    val latest: Notification?,
-    val isLast: Boolean
+/** A day group of the inbox: the day label and its rows, newest first. */
+data class HomeGroup(val dayLabel: String, val items: List<HomeFeedItem>)
+
+/** Which notifications the inbox currently shows. */
+sealed class HomeFilter {
+    object All : HomeFilter()
+    object Important : HomeFilter()
+    data class Channel(val subscriptionId: Long) : HomeFilter()
+}
+
+/** One channel tab above the list. */
+data class HomeTab(
+    val filter: HomeFilter,
+    val label: String,
+    val count: Int,
+    val important: Boolean,
+    val selected: Boolean
 )
 
 /**
- * Backgrounds for the Home screen. They are built in code so that the design tokens stay in one
+ * Backgrounds of the Home screen. They are built in code so that the design tokens stay in one
  * place (colors_design.xml) without adding a parallel set of drawables.
  */
 object HomeShapes {
-    /** Width of the priority accent bar on the left edge of an active card. */
-    const val ACCENT_BAR_WIDTH_DP = 3
-
-    /** Gap between the accent bar and the card content. */
-    const val ACCENT_BAR_GAP_DP = 11
-
-    /**
-     * Active notification card: surface with a 1dp border and 14dp corners, plus the full-height
-     * priority accent bar on the left edge. The bar is drawn as a layer of the background so that it
-     * always spans the full card height, independent of how the item is measured.
-     */
-    fun activeCardBackground(context: Context, accentColor: Int): LayerDrawable {
-        val card = GradientDrawable().apply {
+    /** Rounded rectangle with an optional hairline border. */
+    fun rounded(context: Context, radiusDp: Int, fillColor: Int, strokeColor: Int? = null): GradientDrawable =
+        GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
-            cornerRadius = Design.dp(context, 14).toFloat()
-            setColor(ContextCompat.getColor(context, R.color.exec_surface))
-            setStroke(Design.dp(context, 1), ContextCompat.getColor(context, R.color.exec_border))
+            cornerRadius = Design.dp(context, radiusDp).toFloat()
+            setColor(fillColor)
+            if (strokeColor != null) {
+                setStroke(Design.dp(context, 1), strokeColor)
+            }
         }
-        val bar = GradientDrawable().apply {
-            shape = GradientDrawable.RECTANGLE
-            cornerRadius = Design.dp(context, 2).toFloat()
-            setColor(accentColor)
-        }
-        return LayerDrawable(arrayOf<Drawable>(card, bar)).apply {
-            // FILL_VERTICAL stretches the bar over the full card height, whatever the card measures
-            setLayerSize(1, Design.dp(context, ACCENT_BAR_WIDTH_DP), -1)
-            setLayerGravity(1, Gravity.START or Gravity.FILL_VERTICAL)
-        }
+
+    /** White oval, tinted by the caller. */
+    fun dot(): GradientDrawable = GradientDrawable().apply {
+        shape = GradientDrawable.OVAL
+        setColor(0xFFFFFFFF.toInt())
     }
 
-    /** Ripple foreground that respects the 14dp card corners. */
-    fun activeCardRipple(context: Context): RippleDrawable {
+    /** Same color with a reduced alpha, for the 90% text variants of the urgent card. */
+    fun withAlpha(color: Int, fraction: Float): Int {
+        val alpha = (255 * fraction).toInt().coerceIn(0, 255)
+        return (color and 0x00FFFFFF) or (alpha shl 24)
+    }
+
+    /** Ripple foreground that respects the corners of the surface it is applied to. */
+    fun ripple(context: Context, radiusDp: Int): RippleDrawable {
         val mask = GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
-            cornerRadius = Design.dp(context, 14).toFloat()
+            cornerRadius = Design.dp(context, radiusDp).toFloat()
             setColor(0xFFFFFFFF.toInt())
         }
         return RippleDrawable(ColorStateList.valueOf(0x26FFFFFF), null, mask)
     }
 
-    /** Filled "Acknowledge" pill. */
-    fun acknowledgeBackground(context: Context): GradientDrawable = GradientDrawable().apply {
-        shape = GradientDrawable.RECTANGLE
-        cornerRadius = Design.dp(context, 100).toFloat()
-        setColor(ContextCompat.getColor(context, R.color.exec_accent))
-    }
+    fun statusPillBackground(context: Context): GradientDrawable =
+        rounded(context, 100, Design.surfaceNested(context), Design.border(context))
 
-    /** Unread count pill of a channel row. */
-    fun countPillBackground(context: Context): GradientDrawable = GradientDrawable().apply {
-        shape = GradientDrawable.RECTANGLE
-        cornerRadius = Design.dp(context, 100).toFloat()
-        setColor(ContextCompat.getColor(context, R.color.exec_pill_background))
-        setStroke(Design.dp(context, 1), ContextCompat.getColor(context, R.color.exec_border))
-    }
+    fun searchFieldBackground(context: Context): GradientDrawable =
+        rounded(context, 100, Design.surfaceNested(context), Design.border(context))
 
-    /** Delivery status chip in the app bar. */
-    fun statusChipBackground(context: Context): GradientDrawable = GradientDrawable().apply {
-        shape = GradientDrawable.RECTANGLE
-        cornerRadius = Design.dp(context, 100).toFloat()
-        setColor(ContextCompat.getColor(context, R.color.exec_surface_nested))
-        setStroke(Design.dp(context, 1), ContextCompat.getColor(context, R.color.exec_border))
-    }
+    fun groupBackground(context: Context): GradientDrawable =
+        rounded(context, 16, Design.surfaceLow(context), Design.border(context))
 
-    /** White oval, tinted by the caller with Design.channelAccent() or a status color. */
-    fun dot(): GradientDrawable = GradientDrawable().apply {
-        shape = GradientDrawable.OVAL
-        setColor(0xFFFFFFFF.toInt())
-    }
+    fun pinnedCardBackground(context: Context): GradientDrawable = rounded(
+        context,
+        16,
+        Design.priorityUrgentContainer(context),
+        Design.priorityUrgentBorder(context)
+    )
+
+    fun navPillBackground(context: Context): GradientDrawable =
+        rounded(context, 100, Design.accentContainer(context))
 }

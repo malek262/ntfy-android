@@ -1,30 +1,48 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Strings for the redesigned Home screen (inbox feed + channel rows + status chip). -->
+<!-- Strings for the redesigned Home screen (inbox). -->
 <resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
-    <!-- Action bar -->
+    <!-- Header -->
     <string name="home_action_bar_title">ntfy</string>
+    <string name="home_clear_all">Clear all</string>
+    <string name="home_sos">SOS</string>
+    <string name="home_sos_description">Urgent alert preview</string>
 
-    <!-- Sections -->
-    <string name="home_active_label">Active</string>
-    <string name="home_channels_label">Channels</string>
-    <string name="home_active_acknowledge_all">Acknowledge all</string>
-    <string name="home_active_empty_title">All caught up</string>
-    <string name="home_active_empty_subtitle">Nothing unacknowledged</string>
-
-    <!-- Feed card -->
-    <string name="home_feed_read_full">Read full message</string>
-    <string name="home_feed_acknowledge">Acknowledge</string>
-    <string name="home_feed_open">Open</string>
-
-    <!-- Channel row -->
-    <string name="home_channel_no_messages">No messages yet</string>
-
-    <!-- Status chip -->
+    <!-- Status pill -->
     <string name="home_status_description">Delivery status</string>
     <string name="home_status_live">Live</string>
     <string name="home_status_offline">Offline</string>
     <string name="home_status_connecting">Connecting</string>
     <string name="home_status_polling">Polling</string>
+
+    <!-- Search -->
+    <string name="home_search_hint">Search messages or #topics…</string>
+    <string name="home_search_clear_description">Clear search</string>
+
+    <!-- Channel tabs -->
+    <string name="home_tab_all">All</string>
+    <string name="home_tab_important">Important</string>
+
+    <!-- Pinned urgent card -->
+    <string name="home_pinned_meta">Urgent P5 • %1$s</string>
+    <string name="home_pinned_acknowledge">Acknowledge</string>
+    <string name="home_pinned_takeover">Takeover</string>
+
+    <!-- Grouped list -->
+    <string name="home_group_count">%1$d messages</string>
+    <string name="home_row_meta">%1$s • P%2$d</string>
+
+    <!-- Empty state -->
+    <string name="home_empty_title">All caught up</string>
+    <string name="home_empty_subtitle">Nothing unacknowledged</string>
+    <string name="home_empty_search_title">No matches</string>
+
+    <!-- Bottom navigation -->
+    <string name="home_nav_inbox">Inbox</string>
+    <string name="home_nav_urgent">Urgent</string>
+    <string name="home_nav_behavior">Behavior</string>
+
+    <!-- FAB -->
+    <string name="home_fab_subscribe">Subscribe</string>
 
     <!-- Toasts -->
     <string name="home_acknowledged_toast">Acknowledged</string>

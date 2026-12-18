@@ -156,6 +156,18 @@ class MessageReaderSheet : BottomSheetDialogFragment() {
         priorityPill.setTextColor(Design.priorityColor(context, notification.priority))
         channelName.text = subscription?.let { displayName(appBaseUrl, it) } ?: ""
         channelName.isVisible = subscription != null
+        channelName.setOnClickListener {
+            val sub = subscription ?: return@setOnClickListener
+            val intent = Intent(context, DetailActivity::class.java)
+            intent.putExtra(MainActivity.EXTRA_SUBSCRIPTION_ID, sub.id)
+            intent.putExtra(MainActivity.EXTRA_SUBSCRIPTION_BASE_URL, sub.baseUrl)
+            intent.putExtra(MainActivity.EXTRA_SUBSCRIPTION_TOPIC, sub.topic)
+            intent.putExtra(MainActivity.EXTRA_SUBSCRIPTION_DISPLAY_NAME, displayName(appBaseUrl, sub))
+            intent.putExtra(MainActivity.EXTRA_SUBSCRIPTION_INSTANT, sub.instant)
+            intent.putExtra(MainActivity.EXTRA_SUBSCRIPTION_MUTED_UNTIL, sub.mutedUntil)
+            startActivity(intent)
+            dismiss()
+        }
         title.text = notification.title
         title.isVisible = notification.title.isNotEmpty()
         timestamp.text = Design.formatExact(context, notification.timestamp)
