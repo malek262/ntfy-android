@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Strings for the redesigned Home screen (channel buttons + "Active notifications" box). -->
+<resources>
+    <!-- Sections -->
+    <string name="home_channels_label">Channels</string>
+
+    <!-- Active notifications box -->
+    <string name="home_active_title">Active notifications</string>
+    <string name="home_active_acknowledge_all">Acknowledge all</string>
+    <string name="home_active_empty_title">All caught up</string>
+    <string name="home_active_empty_subtitle">No unacknowledged notifications</string>
+    <string name="home_active_view_history">View history</string>
+
+    <!-- Feed card -->
+    <string name="home_feed_read_full">Read full message</string>
+    <string name="home_feed_acknowledge">Acknowledge</string>
+    <string name="home_feed_open">Open</string>
+
+    <!-- Toasts -->
+    <string name="home_acknowledged_toast">Acknowledged</string>
+    <string name="home_acknowledged_all_toast">All notifications acknowledged</string>
+
+    <!-- Overflow menu -->
+    <string name="home_menu_behavior">Customization &amp; behavior</string>
+</resources>

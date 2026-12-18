@@ -1,10 +1,7 @@
 package io.heckel.ntfy.ui
 
 import android.Manifest
-import android.animation.Animator
-import android.animation.AnimatorListenerAdapter
 import android.app.AlarmManager
-import android.app.AlertDialog
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -26,10 +23,8 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
-import androidx.appcompat.view.ActionMode
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
-import androidx.core.content.res.ResourcesCompat
 import androidx.core.text.HtmlCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -37,6 +32,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.core.view.updatePadding
 import androidx.core.view.isVisible
 import androidx.lifecycle.lifecycleScope
+import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import androidx.work.Constraints
@@ -45,13 +41,13 @@ import androidx.work.NetworkType
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import com.google.android.material.appbar.AppBarLayout
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.floatingactionbutton.FloatingActionButton
 import io.heckel.ntfy.BuildConfig
 import io.heckel.ntfy.R
 import io.heckel.ntfy.app.Application
 import io.heckel.ntfy.db.ALERT_MODE_USE_GLOBAL
 import io.heckel.ntfy.db.AUTO_CLEAR_USE_GLOBAL
+import io.heckel.ntfy.db.Notification
 import io.heckel.ntfy.db.Repository
 import io.heckel.ntfy.db.Subscription
 import io.heckel.ntfy.firebase.FirebaseMessenger
@@ -64,7 +60,6 @@ import io.heckel.ntfy.service.SubscriberService
 import io.heckel.ntfy.service.SubscriberServiceManager
 import io.heckel.ntfy.util.Log
 import io.heckel.ntfy.util.SUBSCRIPTION_ICONS
-import io.heckel.ntfy.util.dangerButton
 import io.heckel.ntfy.util.displayName
 import io.heckel.ntfy.util.formatDateShort
 import io.heckel.ntfy.util.isDarkThemeOn
@@ -79,6 +74,7 @@ import io.heckel.ntfy.work.PollWorker
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.Date
 import java.util.concurrent.TimeUnit
@@ -98,9 +94,16 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
 
     // UI elements
     private lateinit var menu: Menu
-    private lateinit var mainList: RecyclerView
     private lateinit var mainListContainer: SwipeRefreshLayout
-    private lateinit var adapter: MainAdapter
+    private lateinit var homeScroll: View
+    private lateinit var channelsList: RecyclerView
+    private lateinit var activeList: RecyclerView
+    private lateinit var channelAdapter: HomeChannelAdapter
+    private lateinit var feedAdapter: HomeFeedAdapter
+    private lateinit var activeCount: TextView
+    private lateinit var acknowledgeAllButton: TextView
+    private lateinit var activeEmptyView: View
+    private lateinit var viewHistoryButton: TextView
     private lateinit var fab: FloatingActionButton
 
     // Other stuff
@@ -109,34 +112,9 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
     private var dispatcher: NotificationDispatcher? = null // Context-dependent
     private var appBaseUrl: String? = null // Context-dependent
 
-    // Action mode stuff
-    private var actionMode: ActionMode? = null
-    private val actionModeCallback = object : ActionMode.Callback {
-        override fun onCreateActionMode(mode: ActionMode?, menu: Menu?): Boolean {
-            actionMode = mode
-            if (mode != null) {
-                mode.menuInflater.inflate(R.menu.menu_main_action_mode, menu)
-                mode.title = "1" // One item selected
-            }
-            return true
-        }
-
-        override fun onPrepareActionMode(mode: ActionMode?, menu: Menu?) = false
-
-        override fun onActionItemClicked(mode: ActionMode?, item: MenuItem): Boolean {
-            return when (item.itemId) {
-                R.id.main_action_mode_delete -> {
-                    onMultiDeleteClick()
-                    true
-                }
-                else -> false
-            }
-        }
-
-        override fun onDestroyActionMode(mode: ActionMode?) {
-            endActionModeAndRedraw()
-        }
-    }
+    // Latest data, used to render the feed (which needs both subscriptions and notifications)
+    private var subscriptions: List<Subscription> = emptyList()
+    private var activeNotifications: List<Notification> = emptyList()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -190,26 +168,41 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
         mainListContainer.setOnRefreshListener { refreshAllSubscriptions() }
         mainListContainer.setColorSchemeColors(Colors.swipeToRefreshColor(this))
 
-        // Update main list based on viewModel (& its datasource/livedata)
+        // Update Home sections based on viewModel (& its datasource/livedata)
         val noEntries: View = findViewById(R.id.main_no_subscriptions)
-        val onSubscriptionClick = { s: Subscription -> onSubscriptionItemClick(s) }
-        val onSubscriptionLongClick = { s: Subscription -> onSubscriptionItemLongClick(s) }
 
-        mainList = findViewById(R.id.main_subscriptions_list)
-        adapter = MainAdapter(
-            repository,
-            onSubscriptionClick,
-            onSubscriptionLongClick,
-            ResourcesCompat.getDrawable(resources, R.drawable.ic_circle, theme)!!.apply {
-                setTint(Colors.primary(this@MainActivity))
-            },
-            Colors.onPrimary(this)
+        // Channel buttons (top)
+        channelsList = findViewById(R.id.home_channels_list)
+        channelsList.layoutManager = GridLayoutManager(this, 2)
+        channelsList.isNestedScrollingEnabled = false
+        channelAdapter = HomeChannelAdapter(
+            appBaseUrl,
+            { subscription -> onSubscriptionItemClick(subscription) },
+            { subscription -> onSubscriptionItemLongClick(subscription) }
         )
-        mainList.adapter = adapter
-        
+        channelsList.adapter = channelAdapter
+
+        // "Active notifications" box (main focus)
+        val activeBox: View = findViewById(R.id.home_active_box)
+        activeBox.background = HomeShapes.boxBackground(this)
+        activeList = findViewById(R.id.home_active_list)
+        activeList.isNestedScrollingEnabled = false
+        activeCount = findViewById(R.id.home_active_count)
+        acknowledgeAllButton = findViewById(R.id.home_active_acknowledge_all)
+        activeEmptyView = findViewById(R.id.home_active_empty)
+        viewHistoryButton = findViewById(R.id.home_active_view_history)
+        feedAdapter = HomeFeedAdapter(
+            repository,
+            { notification -> MessageReaderSheet.show(supportFragmentManager, notification.id) },
+            { notification -> onAcknowledgeClick(notification) }
+        )
+        activeList.adapter = feedAdapter
+        acknowledgeAllButton.setOnClickListener { onAcknowledgeAllClick() }
+        viewHistoryButton.setOnClickListener { onViewHistoryClick() }
+
         // Apply window insets to ensure content is not covered by navigation bar
-        mainList.clipToPadding = false
-        ViewCompat.setOnApplyWindowInsetsListener(mainList) { v, insets ->
+        homeScroll = findViewById(R.id.home_scroll)
+        ViewCompat.setOnApplyWindowInsetsListener(homeScroll) { v, insets ->
             val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
             v.updatePadding(bottom = systemBars.bottom)
             insets
@@ -217,15 +210,16 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
 
         viewModel.list().observe(this) {
             it?.let { subscriptions ->
-                // Update main list
-                adapter.submitList(subscriptions as MutableList<Subscription>)
-                if (it.isEmpty()) {
+                this.subscriptions = subscriptions
+                channelAdapter.submitList(subscriptions)
+                if (subscriptions.isEmpty()) {
                     mainListContainer.visibility = View.GONE
                     noEntries.visibility = View.VISIBLE
                 } else {
                     mainListContainer.visibility = View.VISIBLE
                     noEntries.visibility = View.GONE
                 }
+                renderActiveFeed()
 
                 // Add scrub terms to log (in case it gets exported)
                 subscriptions.forEach { s ->
@@ -238,6 +232,11 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
                 showHideWebSocketBanner(subscriptions)
                 showHideWebSocketReconnectBanner()
             }
+        }
+
+        repository.getActiveFeedLiveData().observe(this) { notifications ->
+            activeNotifications = notifications ?: emptyList()
+            renderActiveFeed()
         }
 
         // Add scrub terms to log (in case it gets exported) // FIXME this should be in Log.getFormatted
@@ -404,7 +403,7 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
         showHideNotificationMenuItems()
         showHideConnectionErrorMenuItem(repository.getConnectionDetails())
         showHideNoNetworkBanner()
-        redrawList()
+        renderActiveFeed() // Density/quick action preferences may have changed in settings
     }
 
     private fun showHideBatteryBanner(subscriptions: List<Subscription>) {
@@ -555,19 +554,12 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
             }
 
             // Check subscriptions
-            var rerenderList = false
             repository.getSubscriptions().forEach { subscription ->
                 val mutedUntilExpired = subscription.mutedUntil > 1L && System.currentTimeMillis()/1000 > subscription.mutedUntil
                 if (mutedUntilExpired) {
                     Log.d(TAG, "Subscription ${subscription.id}: Muted until timestamp expired, updating subscription")
                     val newSubscription = subscription.copy(mutedUntil = 0L)
                     repository.updateSubscription(newSubscription)
-                    rerenderList = true
-                }
-            }
-            if (rerenderList) {
-                mainList.post {
-                    redrawList()
                 }
             }
         }
@@ -630,6 +622,10 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
                 onConnectionErrorClick()
                 true
             }
+            R.id.main_menu_behavior -> {
+                startActivity(Intent(this, BehaviorSettingsActivity::class.java))
+                true
+            }
             R.id.main_menu_settings -> {
                 startActivity(Intent(this, SettingsActivity::class.java))
                 true
@@ -683,7 +679,6 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
         repository.setGlobalMutedUntil(mutedUntilTimestamp)
         showHideNotificationMenuItems()
         runOnUiThread {
-            redrawList() // Update the "muted until" icons
             when (mutedUntilTimestamp) {
                 0L -> Toast.makeText(this@MainActivity, getString(R.string.notification_dialog_enabled_toast_message), Toast.LENGTH_LONG).show()
                 1L -> Toast.makeText(this@MainActivity, getString(R.string.notification_dialog_muted_forever_toast_message), Toast.LENGTH_LONG).show()
@@ -753,9 +748,7 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
     }
 
     private fun onSubscriptionItemClick(subscription: Subscription) {
-        if (actionMode != null) {
-            handleActionModeClick(subscription)
-        } else if (subscription.upAppId != null) { // UnifiedPush
+        if (subscription.upAppId != null) { // UnifiedPush
             startDetailSettingsView(subscription)
         } else {
             startDetailView(subscription)
@@ -763,9 +756,49 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
     }
 
     private fun onSubscriptionItemLongClick(subscription: Subscription) {
-        if (actionMode == null) {
-            beginActionMode(subscription)
+        ChannelOptionsSheet.show(supportFragmentManager, subscription.id)
+    }
+
+    private fun renderActiveFeed() {
+        if (!this::feedAdapter.isInitialized) {
+            return
         }
+        val namesById = subscriptions.associate { it.id to displayName(appBaseUrl, it) }
+        val items = activeNotifications.map { notification ->
+            HomeFeedItem(notification, namesById[notification.subscriptionId] ?: "")
+        }
+        feedAdapter.submitList(items)
+
+        val count = items.size
+        activeCount.text = count.toString()
+        activeCount.isVisible = count > 0
+        acknowledgeAllButton.isVisible = count > 0
+        activeList.isVisible = count > 0
+        activeEmptyView.isVisible = count == 0
+        viewHistoryButton.isVisible = subscriptions.isNotEmpty()
+    }
+
+    private fun onAcknowledgeClick(notification: Notification) {
+        lifecycleScope.launch(Dispatchers.IO) {
+            InboxActions.acknowledge(applicationContext, repository, notification)
+            withContext(Dispatchers.Main) {
+                Toast.makeText(this@MainActivity, getString(R.string.home_acknowledged_toast), Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    private fun onAcknowledgeAllClick() {
+        lifecycleScope.launch(Dispatchers.IO) {
+            InboxActions.acknowledgeAll(applicationContext, repository, null)
+            withContext(Dispatchers.Main) {
+                Toast.makeText(this@MainActivity, getString(R.string.home_acknowledged_all_toast), Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    private fun onViewHistoryClick() {
+        val subscription = subscriptions.maxByOrNull { it.lastActive } ?: return
+        startDetailView(subscription, openHistory = true)
     }
 
     private fun refreshAllSubscriptions() {
@@ -803,7 +836,7 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
         }
     }
 
-    private fun startDetailView(subscription: Subscription) {
+    private fun startDetailView(subscription: Subscription, openHistory: Boolean = false) {
         Log.d(TAG, "Entering detail view for subscription $subscription")
 
         val intent = Intent(this, DetailActivity::class.java)
@@ -813,6 +846,9 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
         intent.putExtra(EXTRA_SUBSCRIPTION_DISPLAY_NAME, displayName(appBaseUrl, subscription))
         intent.putExtra(EXTRA_SUBSCRIPTION_INSTANT, subscription.instant)
         intent.putExtra(EXTRA_SUBSCRIPTION_MUTED_UNTIL, subscription.mutedUntil)
+        if (openHistory) {
+            intent.putExtra(DetailActivity.EXTRA_OPEN_HISTORY, true)
+        }
         startActivity(intent)
     }
 
@@ -825,84 +861,6 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
         intent.putExtra(DetailActivity.EXTRA_SUBSCRIPTION_TOPIC, subscription.topic)
         intent.putExtra(DetailActivity.EXTRA_SUBSCRIPTION_DISPLAY_NAME, displayName(appBaseUrl, subscription))
         startActivity(intent)
-    }
-
-    private fun handleActionModeClick(subscription: Subscription) {
-        adapter.toggleSelection(subscription.id)
-        if (adapter.selected.isEmpty()) {
-            finishActionMode()
-        } else {
-            actionMode!!.title = adapter.selected.size.toString()
-        }
-    }
-
-    private fun onMultiDeleteClick() {
-        Log.d(DetailActivity.TAG, "Showing multi-delete dialog for selected items")
-
-        val dialog = MaterialAlertDialogBuilder(this)
-            .setMessage(R.string.main_action_mode_delete_dialog_message)
-            .setPositiveButton(R.string.main_action_mode_delete_dialog_permanently_delete) { _, _ ->
-                adapter.selected.map { subscriptionId -> viewModel.remove(this, subscriptionId) }
-                finishActionMode()
-            }
-            .setNegativeButton(R.string.main_action_mode_delete_dialog_cancel) { _, _ ->
-                finishActionMode()
-            }
-            .create()
-        dialog.setOnShowListener {
-            dialog
-                .getButton(AlertDialog.BUTTON_POSITIVE)
-                .dangerButton()
-        }
-        dialog.show()
-    }
-
-    private fun beginActionMode(subscription: Subscription) {
-        actionMode = startSupportActionMode(actionModeCallback)
-        adapter.toggleSelection(subscription.id)
-
-            // Fade out FAB
-        fab.alpha = 1f
-        fab
-            .animate()
-            .alpha(0f)
-            .setDuration(ANIMATION_DURATION)
-            .setListener(object : AnimatorListenerAdapter() {
-                override fun onAnimationEnd(animation: Animator) {
-                    fab.visibility = View.GONE
-                }
-            })
-    }
-
-    private fun finishActionMode() {
-        actionMode!!.finish()
-        endActionModeAndRedraw()
-    }
-
-    private fun endActionModeAndRedraw() {
-        actionMode = null
-        adapter.selected.clear()
-        redrawList()
-
-        // Fade in FAB
-        fab.alpha = 0f
-        fab.visibility = View.VISIBLE
-        fab
-            .animate()
-            .alpha(1f)
-            .setDuration(ANIMATION_DURATION)
-            .setListener(object : AnimatorListenerAdapter() {
-                override fun onAnimationEnd(animation: Animator) {
-                    fab.visibility = View.VISIBLE // Required to replace the old listener
-                }
-            })
-    }
-
-    private fun redrawList() {
-        if (!this::mainList.isInitialized) {
-            return
-        }
-        adapter.notifyItemRangeChanged(0, adapter.currentList.size)
     }
 
     // FIXME 2026-05-04: Remove this migration after 1 month
