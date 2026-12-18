@@ -112,6 +112,8 @@ class DetailActivity : AppCompatActivity(), NotificationFragment.NotificationSet
     private lateinit var emptySubtitleView: TextView
     private var activeNotifications: List<Notification> = emptyList()
     private var historyNotifications: List<Notification> = emptyList()
+    private var historyLoaded = false
+    private var cardPrefsSignature = 0
 
     // Action mode stuff
     private var actionMode: ActionMode? = null
@@ -338,6 +340,7 @@ class DetailActivity : AppCompatActivity(), NotificationFragment.NotificationSet
         // History tab: acknowledged/archived notifications, filtered by the search query
         viewModel.listHistoryFiltered(subscriptionId).observe(this) { notifications ->
             historyNotifications = notifications ?: emptyList()
+            historyLoaded = true
             if (showingHistory) {
                 renderCurrentTab()
             }
@@ -485,7 +488,10 @@ class DetailActivity : AppCompatActivity(), NotificationFragment.NotificationSet
         }
 
         updateActiveTabLabel()
-        renderCurrentTab()
+        // Wait for the first history emission instead of flashing the empty state
+        if (!history || historyLoaded) {
+            renderCurrentTab()
+        }
         showHideAcknowledgeAllMenuItem()
     }
 
@@ -678,6 +684,12 @@ class DetailActivity : AppCompatActivity(), NotificationFragment.NotificationSet
 
     override fun onResume() {
         super.onResume()
+        // Rebind the cards when density, quick action or time format preferences changed in settings
+        val signature = listOf(repository.getCardDensity(), repository.getCardQuickActions(), repository.getTimeFormat()).hashCode()
+        if (signature != cardPrefsSignature) {
+            cardPrefsSignature = signature
+            adapter.notifyDataSetChanged()
+        }
 
         // Mark as "open" so we don't send notifications while this is open
         repository.detailViewSubscriptionId.set(subscriptionId)

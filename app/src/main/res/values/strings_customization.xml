@@ -27,6 +27,7 @@
 
     <string name="settings_customization_date_time">Date &amp; time</string>
     <string name="settings_customization_time_relative">Relative</string>
-    <string name="settings_customization_time_exact_12h">Exact 12h</string>
-    <string name="settings_customization_time_exact_24h">Exact 24h</string>
+    <string name="settings_customization_time_exact_12h">12h</string>
+    <string name="settings_customization_time_exact_24h">24h</string>
+    <string name="settings_customization_time_system">System</string>
 </resources>

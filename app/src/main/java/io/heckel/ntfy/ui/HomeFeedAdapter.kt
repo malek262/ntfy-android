@@ -34,6 +34,7 @@ class HomeFeedAdapter(
     }
 
     inner class FeedViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
+        private var boundNotificationId: String? = null
         private val accent: View = itemView.findViewById(R.id.home_feed_accent)
         private val content: View = itemView.findViewById(R.id.home_feed_content)
         private val channel: TextView = itemView.findViewById(R.id.home_feed_channel)
@@ -70,11 +71,19 @@ class HomeFeedAdapter(
 
             message.maxLines = if (compact) 2 else 4
             message.text = decodeMessage(notification)
+            boundNotificationId = notification.id
             updateReadFullVisibility()
-            message.doOnPreDraw { updateReadFullVisibility() }
+            // The layout only exists after the first measure pass; ignore the callback if the
+            // holder was rebound to another notification in the meantime
+            message.doOnPreDraw {
+                if (boundNotificationId == notification.id) {
+                    updateReadFullVisibility()
+                }
+            }
 
             actions.isVisible = repository.getCardQuickActions()
 
+            channel.isVisible = item.channelName.isNotEmpty()
             itemView.setOnClickListener { onOpen(notification) }
             open.setOnClickListener { onOpen(notification) }
             acknowledge.setOnClickListener { onAcknowledge(notification) }
@@ -82,9 +91,10 @@ class HomeFeedAdapter(
 
         private fun updateReadFullVisibility() {
             val layout = message.layout
-            readFull.isVisible = layout != null &&
-                message.maxLines > 0 &&
-                layout.getEllipsisCount(message.maxLines - 1) > 0
+            // getEllipsisCount() indexes an array sized by the actual line count: only the last
+            // laid-out line may be queried, anything else throws IndexOutOfBoundsException
+            val lastLine = (layout?.lineCount ?: 0) - 1
+            readFull.isVisible = layout != null && lastLine >= 0 && layout.getEllipsisCount(lastLine) > 0
         }
     }
 

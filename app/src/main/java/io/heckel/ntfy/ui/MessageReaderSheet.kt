@@ -106,6 +106,7 @@ class MessageReaderSheet : BottomSheetDialogFragment() {
             dismissAllowingStateLoss()
             return
         }
+        val repository = this.repository // Resolve on the main thread, not from the IO dispatcher
         lifecycleScope.launch {
             val loaded = withContext(Dispatchers.IO) {
                 val notification = repository.getNotification(id) ?: return@withContext null
@@ -313,7 +314,8 @@ class MessageReaderSheet : BottomSheetDialogFragment() {
             }
             val sheet = MessageReaderSheet()
             sheet.arguments = Bundle().apply { putString(ARG_NOTIFICATION_ID, notificationId) }
-            sheet.show(fragmentManager, TAG)
+            // commitAllowingStateLoss: showing must not crash if the activity already saved state
+            fragmentManager.beginTransaction().add(sheet, TAG).commitAllowingStateLoss()
         }
     }
 }

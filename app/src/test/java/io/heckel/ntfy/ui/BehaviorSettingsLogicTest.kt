@@ -65,17 +65,17 @@ class BehaviorSettingsLogicTest {
     }
 
     @Test
-    fun systemFormatSelectsNoSegment() {
+    fun systemFormatSelectsFourthSegment() {
         assertEquals(
-            BehaviorSettingsLogic.NO_SEGMENT,
+            3,
             BehaviorSettingsLogic.timeFormatSegmentIndex(exactSystem, relative, exact12h, exact24h, exactSystem)
         )
     }
 
     @Test
-    fun unknownFormatSelectsNoSegment() {
+    fun unknownFormatFallsBackToSystemSegment() {
         assertEquals(
-            BehaviorSettingsLogic.NO_SEGMENT,
+            3,
             BehaviorSettingsLogic.timeFormatSegmentIndex(42, relative, exact12h, exact24h, exactSystem)
         )
     }

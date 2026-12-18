@@ -274,7 +274,8 @@ class ChannelOptionsSheet : BottomSheetDialogFragment() {
             }
             val sheet = ChannelOptionsSheet()
             sheet.arguments = Bundle().apply { putLong(ARG_SUBSCRIPTION_ID, subscriptionId) }
-            sheet.show(fragmentManager, TAG)
+            // commitAllowingStateLoss: showing must not crash if the activity already saved state
+            fragmentManager.beginTransaction().add(sheet, TAG).commitAllowingStateLoss()
         }
     }
 }

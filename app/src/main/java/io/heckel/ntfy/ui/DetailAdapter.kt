@@ -81,13 +81,10 @@ class DetailAdapter(
 
     val selected = mutableSetOf<String>() // Notification IDs
 
-    // Quick actions are only rendered on the Active tab
+    // Quick actions are only rendered on the Active tab. The flag is read when a row is bound;
+    // switching tabs always submits a different list, so the diff rebinds the rows. Do not notify
+    // here: a manual notify would race with the diff that submitList() is about to dispatch.
     var activeTab: Boolean = true
-        set(value) {
-            if (field == value) return
-            field = value
-            notifyItemRangeChanged(0, itemCount)
-        }
 
     override fun getItemViewType(position: Int): Int = when (getItem(position)) {
         is DetailItem.DateSeparator -> VIEW_TYPE_SEPARATOR
@@ -200,7 +197,13 @@ class DetailAdapter(
             messageView.maxLines = if (compact) 3 else 5
             messageView.text = decodeMessage(notification)
             updateReadFullVisibility()
-            messageView.doOnPreDraw { updateReadFullVisibility() }
+            // The layout only exists after the first measure pass; ignore the callback if the
+            // holder was rebound to another notification in the meantime
+            messageView.doOnPreDraw {
+                if (this@CardViewHolder.notification?.id == notification.id) {
+                    updateReadFullVisibility()
+                }
+            }
 
             renderPills(context, notification)
 
@@ -238,9 +241,10 @@ class DetailAdapter(
 
         private fun updateReadFullVisibility() {
             val layout = messageView.layout
-            readFullView.isVisible = layout != null &&
-                messageView.maxLines > 0 &&
-                layout.getEllipsisCount(messageView.maxLines - 1) > 0
+            // getEllipsisCount() indexes an array sized by the actual line count: only the last
+            // laid-out line may be queried, anything else throws IndexOutOfBoundsException
+            val lastLine = (layout?.lineCount ?: 0) - 1
+            readFullView.isVisible = layout != null && lastLine >= 0 && layout.getEllipsisCount(lastLine) > 0
         }
 
         private fun renderPills(context: Context, notification: Notification) {

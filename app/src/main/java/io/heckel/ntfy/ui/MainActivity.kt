@@ -33,6 +33,7 @@ import androidx.core.view.updatePadding
 import androidx.core.view.isVisible
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.GridLayoutManager
+import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import androidx.work.Constraints
@@ -100,6 +101,7 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
     private lateinit var activeList: RecyclerView
     private lateinit var channelAdapter: HomeChannelAdapter
     private lateinit var feedAdapter: HomeFeedAdapter
+    private var cardPrefsSignature = 0
     private lateinit var activeCount: TextView
     private lateinit var acknowledgeAllButton: TextView
     private lateinit var activeEmptyView: View
@@ -186,6 +188,7 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
         val activeBox: View = findViewById(R.id.home_active_box)
         activeBox.background = HomeShapes.boxBackground(this)
         activeList = findViewById(R.id.home_active_list)
+        activeList.layoutManager = LinearLayoutManager(this)
         activeList.isNestedScrollingEnabled = false
         activeCount = findViewById(R.id.home_active_count)
         acknowledgeAllButton = findViewById(R.id.home_active_acknowledge_all)
@@ -323,11 +326,7 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
             wsBanner.visibility = View.GONE
 
             // Maybe show WebSocketReconnectBanner
-            viewModel.list().observe(this) {
-                it?.let { subscriptions ->
-                    showHideWebSocketReconnectBanner()
-                }
-            }
+            showHideWebSocketReconnectBanner()
         }
 
         // WebSocket Reconnect banner
@@ -404,6 +403,14 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
         showHideConnectionErrorMenuItem(repository.getConnectionDetails())
         showHideNoNetworkBanner()
         renderActiveFeed() // Density/quick action preferences may have changed in settings
+        // Rebind the cards when density, quick action or time format preferences changed in settings
+        val signature = listOf(repository.getCardDensity(), repository.getCardQuickActions(), repository.getTimeFormat()).hashCode()
+        if (signature != cardPrefsSignature) {
+            cardPrefsSignature = signature
+            if (this::feedAdapter.isInitialized) {
+                feedAdapter.notifyDataSetChanged()
+            }
+        }
     }
 
     private fun showHideBatteryBanner(subscriptions: List<Subscription>) {
@@ -764,9 +771,11 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
             return
         }
         val namesById = subscriptions.associate { it.id to displayName(appBaseUrl, it) }
-        val items = activeNotifications.map { notification ->
-            HomeFeedItem(notification, namesById[notification.subscriptionId] ?: "")
-        }
+        // Snoozed notifications are hidden until they come back
+        val now = System.currentTimeMillis() / 1000
+        val items = activeNotifications
+            .filter { it.snoozedUntil <= now }
+            .map { notification -> HomeFeedItem(notification, namesById[notification.subscriptionId] ?: "") }
         feedAdapter.submitList(items)
 
         val count = items.size

@@ -25,10 +25,8 @@ object BehaviorSettingsLogic {
         listOf(PRIORITY_MAX, PRIORITY_HIGH, PRIORITY_DEFAULT, PRIORITY_LOW, PRIORITY_MIN)
 
     /**
-     * Index of the selected segment in the [relative, exact12h, exact24h] control.
-     *
-     * The stored default "exact, follow the system clock format" ([system]) deliberately maps to
-     * [NO_SEGMENT]: neither 12h nor 24h is highlighted until the user picks one.
+     * Index of the selected segment in the [relative, exact12h, exact24h, system] control:
+     * 0 = relative, 1 = exact 12h, 2 = exact 24h, 3 = exact, following the system clock format.
      */
     fun timeFormatSegmentIndex(
         stored: Int,
@@ -40,8 +38,8 @@ object BehaviorSettingsLogic {
         relative -> 0
         exact12h -> 1
         exact24h -> 2
-        system -> NO_SEGMENT
-        else -> NO_SEGMENT
+        system -> 3
+        else -> 3
     }
 
     /** Index of the selected segment in the [comfortable, compact] control. */

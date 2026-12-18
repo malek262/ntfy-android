@@ -83,13 +83,7 @@ class BehaviorSettingsActivity : AppCompatActivity() {
         }
         card.addView(wakeRow)
 
-        val fullScreenRow = inflateSwitchRow(
-            parent = card,
-            labelRes = R.string.settings_customization_full_screen,
-            checked = repository.getFullScreenAlert(priority)
-        ) { checked -> repository.setFullScreenAlert(priority, checked) }
-        card.addView(fullScreenRow)
-
+        // The duration belongs to "Wake screen on arrival", so it sits directly under that switch
         val options = Repository.WAKE_DURATION_OPTIONS_SECONDS
         val selected = options.indexOf(
             BehaviorSettingsLogic.normalizeWakeDuration(repository.getWakeDurationSeconds(priority), options)
@@ -103,6 +97,13 @@ class BehaviorSettingsActivity : AppCompatActivity() {
         durationRow = row
         card.addView(row)
         setRowEnabled(row, BehaviorSettingsLogic.isWakeDurationRowEnabled(repository.getWakeScreen(priority)))
+
+        val fullScreenRow = inflateSwitchRow(
+            parent = card,
+            labelRes = R.string.settings_customization_full_screen,
+            checked = repository.getFullScreenAlert(priority)
+        ) { checked -> repository.setFullScreenAlert(priority, checked) }
+        card.addView(fullScreenRow)
 
         return card
     }
@@ -153,7 +154,8 @@ class BehaviorSettingsActivity : AppCompatActivity() {
         val timeValues = listOf(
             Repository.TIME_FORMAT_RELATIVE,
             Repository.TIME_FORMAT_EXACT_12H,
-            Repository.TIME_FORMAT_EXACT_24H
+            Repository.TIME_FORMAT_EXACT_24H,
+            Repository.TIME_FORMAT_EXACT_SYSTEM
         )
         card.addView(inflateSegmentedRow(
             parent = card,
@@ -161,7 +163,8 @@ class BehaviorSettingsActivity : AppCompatActivity() {
             options = listOf(
                 getString(R.string.settings_customization_time_relative),
                 getString(R.string.settings_customization_time_exact_12h),
-                getString(R.string.settings_customization_time_exact_24h)
+                getString(R.string.settings_customization_time_exact_24h),
+                getString(R.string.settings_customization_time_system)
             ),
             selectedIndex = BehaviorSettingsLogic.timeFormatSegmentIndex(
                 repository.getTimeFormat(),
