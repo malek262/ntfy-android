@@ -3,6 +3,7 @@ package io.heckel.ntfy.ui
 import android.app.AlertDialog
 import android.content.Intent
 import android.content.Intent.ACTION_VIEW
+import android.content.res.ColorStateList
 import android.net.Uri
 import android.os.Bundle
 import android.view.Menu
@@ -62,6 +63,7 @@ import kotlin.random.Random
 import androidx.core.view.size
 import androidx.core.view.get
 import com.google.android.material.floatingactionbutton.FloatingActionButton
+import com.google.android.material.card.MaterialCardView
 import com.google.android.material.textfield.TextInputEditText
 import android.widget.ImageButton
 import com.google.android.material.color.MaterialColors
@@ -102,7 +104,7 @@ class DetailActivity : AppCompatActivity(), NotificationFragment.NotificationSet
     private lateinit var switcherContainer: View
     private lateinit var tabActiveView: TextView
     private lateinit var tabHistoryView: TextView
-    private lateinit var customizeButton: ImageButton
+    private lateinit var customizeButton: TextView
     private lateinit var searchBox: View
     private lateinit var searchField: EditText
     private lateinit var searchClearButton: ImageButton
@@ -442,7 +444,11 @@ class DetailActivity : AppCompatActivity(), NotificationFragment.NotificationSet
         tabActiveView.setOnClickListener { showTab(history = false) }
         tabHistoryView.setOnClickListener { showTab(history = true) }
 
-        customizeButton.setColorFilter(Design.textSecondary(this))
+        customizeButton.background = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = Design.dp(this@DetailActivity, 100).toFloat()
+            setStroke(Design.dp(this@DetailActivity, 1), Design.border(this@DetailActivity))
+        }
         customizeButton.setOnClickListener {
             ChannelOptionsSheet.show(supportFragmentManager, subscriptionId)
         }
@@ -499,13 +505,15 @@ class DetailActivity : AppCompatActivity(), NotificationFragment.NotificationSet
         tabActiveView.text = getString(R.string.channel_tab_active, activeNotifications.size)
     }
 
-    // Selected segment: raised surface, fully rounded; unselected segments are transparent
+    // Selected segment: raised surface with a hairline border, fully rounded; unselected segments
+    // are transparent
     private fun segmentBackground(selected: Boolean): GradientDrawable? {
         if (!selected) return null
         return GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
             cornerRadius = Design.dp(this@DetailActivity, 100).toFloat()
             setColor(Design.surface(this@DetailActivity))
+            setStroke(Design.dp(this@DetailActivity, 1), Design.border(this@DetailActivity))
         }
     }
 
@@ -565,12 +573,29 @@ class DetailActivity : AppCompatActivity(), NotificationFragment.NotificationSet
             .show()
     }
 
+    // The message bar layout is shared; only its tokens are applied here
+    private fun styleMessageBar() {
+        val card = messageBar.findViewById<MaterialCardView>(R.id.message_bar_card)
+        card.radius = Design.dp(this, 100).toFloat()
+        card.setCardBackgroundColor(Design.surface(this))
+        card.setStrokeWidth(Design.dp(this, 1))
+        card.setStrokeColor(Design.border(this))
+
+        messageBarText.setTextColor(Design.textPrimary(this))
+        messageBarText.setHintTextColor(Design.textMetadata(this))
+        messageBarExpandButton.setColorFilter(Design.textSecondary(this))
+
+        messageBarPublishButton.backgroundTintList = ColorStateList.valueOf(Design.accent(this))
+        messageBarPublishButton.imageTintList = ColorStateList.valueOf(Design.textOnAccent(this))
+    }
+
     private fun setupPublishUI() {
         fab = findViewById(R.id.detail_fab)
         messageBar = findViewById(R.id.detail_message_bar)
         messageBarText = messageBar.findViewById(R.id.message_bar_text)
         messageBarPublishButton = messageBar.findViewById(R.id.message_bar_publish_button)
         messageBarExpandButton = messageBar.findViewById(R.id.message_bar_expand_button)
+        styleMessageBar()
 
         // Message bar enabled: Show message bar, hide FAB
         if (repository.getMessageBarEnabled()) {

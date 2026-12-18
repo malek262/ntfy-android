@@ -82,15 +82,23 @@
 
                 </LinearLayout>
 
-                <ImageButton
+                <!-- Compact "Customize" pill; the bordered pill background is applied in code -->
+                <TextView
                     android:id="@+id/detail_channel_customize"
-                    android:layout_width="40dp"
-                    android:layout_height="40dp"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
                     android:layout_marginStart="8dp"
-                    android:padding="8dp"
-                    android:scaleType="fitCenter"
-                    android:background="?android:attr/selectableItemBackgroundBorderless"
-                    android:src="@drawable/ic_more_horiz_gray_24dp"
+                    android:paddingStart="12dp"
+                    android:paddingEnd="12dp"
+                    android:paddingTop="6dp"
+                    android:paddingBottom="6dp"
+                    android:maxLines="1"
+                    android:text="@string/channel_customize"
+                    android:textSize="12sp"
+                    android:textFontWeight="500"
+                    android:textColor="@color/exec_text_primary"
+                    android:clickable="true"
+                    android:focusable="true"
                     android:contentDescription="@string/channel_customize_description" />
 
             </LinearLayout>

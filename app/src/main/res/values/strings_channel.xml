@@ -6,6 +6,7 @@
     <!-- Header: segmented switcher + customize button -->
     <string name="channel_tab_active">Active (%1$d)</string>
     <string name="channel_tab_history">History</string>
+    <string name="channel_customize">Customize</string>
     <string name="channel_customize_description">Customize channel</string>
     <string name="channel_acknowledge_all">Acknowledge all</string>
     <string name="channel_acknowledge_all_toast">All notifications acknowledged</string>

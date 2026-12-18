@@ -7,11 +7,13 @@ import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.ColorStateList
 import android.graphics.Bitmap
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
+import android.util.TypedValue
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -178,7 +180,7 @@ class DetailAdapter(
             val context = itemView.context
             val compact = repository.getCardDensity() == Repository.CARD_DENSITY_COMPACT
 
-            // Card chrome: surface + 1dp border + 12dp radius, selected rows are lifted one tone
+            // Card chrome: surface + 1dp border + 14dp radius; selected rows get an accent stroke
             rootView.background = cardBackground(context, selected.contains(notification.id))
             val padding = Design.dp(context, if (compact) 10 else 12)
             contentView.setPadding(padding, padding, padding, padding)
@@ -193,6 +195,14 @@ class DetailAdapter(
             titleView.text = notification.title
 
             timestampView.text = Design.formatTimestamp(context, notification.timestamp)
+
+            // Priority label (Urgent/High only) shares the first row with the timestamp
+            val showPriority = notification.priority >= PRIORITY_LABEL_THRESHOLD
+            priorityView.isVisible = showPriority
+            if (showPriority) {
+                priorityView.text = Design.priorityLabel(context, notification.priority)
+                priorityView.setTextColor(Design.priorityColor(context, notification.priority))
+            }
 
             messageView.maxLines = if (compact) 3 else 5
             messageView.text = decodeMessage(notification)
@@ -212,10 +222,13 @@ class DetailAdapter(
             val attachmentFileStat = maybeFileStat(context, attachment?.contentUri)
             maybeRenderAttachment(context, notification, attachmentFileStat)
             maybeRenderActions(context, notification)
+            attachmentBoxView.background = nestedBoxBackground(context)
+            attachmentIconView.setColorFilter(Design.textSecondary(context))
 
             // Quick actions: Active tab only, and only if enabled in the settings
             val showQuickActions = activeTab && repository.getCardQuickActions()
             quickActionsView.isVisible = showQuickActions
+            acknowledgeView.background = acknowledgePillBackground(context)
             if (showQuickActions) {
                 acknowledgeView.setOnClickListener {
                     lifecycleScope.launch(Dispatchers.IO) {
@@ -250,13 +263,6 @@ class DetailAdapter(
         private fun renderPills(context: Context, notification: Notification) {
             tagsView.removeAllViews()
             val tags = splitTags(notification.tags).take(MAX_TAG_PILLS)
-            val showPriority = notification.priority >= PRIORITY_PILL_THRESHOLD
-
-            priorityView.isVisible = showPriority
-            if (showPriority) {
-                priorityView.text = Design.priorityLabel(context, notification.priority)
-                priorityView.setTextColor(Design.priorityColor(context, notification.priority))
-            }
 
             tags.forEach { tag ->
                 val pill = TextView(context)
@@ -276,21 +282,41 @@ class DetailAdapter(
                 tagsView.addView(pill)
             }
 
-            pillsView.isVisible = showPriority || tags.isNotEmpty()
+            pillsView.isVisible = tags.isNotEmpty()
         }
 
         private fun cardBackground(context: Context, isSelected: Boolean): GradientDrawable =
             GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
-                cornerRadius = Design.dp(context, 12).toFloat()
-                setColor(
-                    if (isSelected) Design.surfaceNested(context) else Design.surface(context)
-                )
+                cornerRadius = Design.dp(context, 14).toFloat()
+                setColor(Design.surface(context))
                 setStroke(
-                    Design.dp(context, 1),
-                    if (isSelected) Design.textPrimary(context) else Design.border(context)
+                    if (isSelected) selectedStrokeWidth(context) else Design.dp(context, 1),
+                    if (isSelected) Design.accentBright(context) else Design.border(context)
                 )
             }
+
+        private fun nestedBoxBackground(context: Context): GradientDrawable =
+            GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = Design.dp(context, 10).toFloat()
+                setColor(Design.surfaceNested(context))
+                setStroke(Design.dp(context, 1), Design.border(context))
+            }
+
+        private fun acknowledgePillBackground(context: Context): GradientDrawable =
+            GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = Design.dp(context, 100).toFloat()
+                setColor(Design.accent(context))
+            }
+
+        // 1.5dp stroke for the selected (action mode) state
+        private fun selectedStrokeWidth(context: Context): Int = TypedValue.applyDimension(
+            TypedValue.COMPLEX_UNIT_DIP,
+            1.5f,
+            context.resources.displayMetrics
+        ).toInt()
 
         private fun bar(color: Int): GradientDrawable = GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
@@ -467,6 +493,10 @@ class DetailAdapter(
             button.text = label
             button.setTextColor(Design.textPrimary(context))
             button.textSize = 13f
+            button.backgroundTintList = ColorStateList.valueOf(Design.surfaceNested(context))
+            button.strokeColor = ColorStateList.valueOf(Design.border(context))
+            button.strokeWidth = Design.dp(context, 1)
+            button.cornerRadius = Design.dp(context, 100)
             button.setOnClickListener { onClick() }
             return button
         }
@@ -646,7 +676,7 @@ class DetailAdapter(
         private const val VIEW_TYPE_SEPARATOR = 0
         private const val VIEW_TYPE_CARD = 1
         private const val MAX_TAG_PILLS = 4
-        private const val PRIORITY_PILL_THRESHOLD = 4
+        private const val PRIORITY_LABEL_THRESHOLD = 4
         private const val SNOOZE_MINUTES = 15
     }
 }

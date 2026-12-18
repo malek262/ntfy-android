@@ -169,7 +169,7 @@ class ChannelOptionsSheet : BottomSheetDialogFragment() {
                 shape = GradientDrawable.OVAL
                 setColor(color)
                 when {
-                    isSelected -> setStroke(Design.dp(context, 2), Design.textPrimary(context))
+                    isSelected -> setStroke(Design.dp(context, 2), Design.accentBright(context))
                     key == null -> setStroke(Design.dp(context, 1), Design.border(context))
                 }
             }
@@ -217,7 +217,7 @@ class ChannelOptionsSheet : BottomSheetDialogFragment() {
             dot.layoutParams = dotParams
             dot.background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
-                setColor(Design.accent(context))
+                setColor(Design.accentBright(context))
             }
             dot.isVisible = value == selected
             dot.contentDescription = getString(R.string.channel_options_option_selected_description)
