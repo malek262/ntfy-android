@@ -681,6 +681,12 @@ interface NotificationDao {
     @Query("SELECT COUNT(*) FROM notification WHERE deleted != 1 AND isArchived = 0")
     fun countActive(): Int
 
+    @Query("SELECT notificationId FROM notification WHERE subscriptionId = :subscriptionId AND deleted != 1 AND isArchived = 0 AND notificationId != 0")
+    fun listActiveNotificationIds(subscriptionId: Long): List<Int>
+
+    @Query("SELECT notificationId FROM notification WHERE deleted != 1 AND isArchived = 0 AND notificationId != 0")
+    fun listAllActiveNotificationIds(): List<Int>
+
     @Query("UPDATE notification SET isRead = 1, readAt = CASE WHEN readAt = 0 THEN :readAt ELSE readAt END WHERE id = :notificationId")
     fun markAsRead(notificationId: String, readAt: Long)
 

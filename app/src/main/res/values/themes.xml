@@ -126,4 +126,13 @@
         <item name="android:windowEnterAnimation">@anim/slide_in_bottom</item>
         <item name="android:windowExitAnimation">@anim/slide_out_bottom</item>
     </style>
+
+    <!-- Full-message reader bottom sheet -->
+    <style name="ExecBottomSheetTheme" parent="ThemeOverlay.Material3.BottomSheetDialog">
+        <item name="bottomSheetStyle">@style/ExecBottomSheetStyle</item>
+    </style>
+
+    <style name="ExecBottomSheetStyle" parent="Widget.Material3.BottomSheet.Modal">
+        <item name="backgroundTint">@color/exec_surface</item>
+    </style>
 </resources>
