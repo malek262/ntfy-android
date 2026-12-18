@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Strings of the redesigned channel screen (ui/DetailActivity) and the per-channel options
      sheet (ui/ChannelOptionsSheet). -->
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
 
     <!-- Header: segmented switcher + customize button -->
     <string name="channel_tab_active">Active (%1$d)</string>

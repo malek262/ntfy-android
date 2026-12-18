@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
     <!-- Shared strings of the executive dark redesign (reader, inbox, design system) -->
     <string name="exec_time_today">Today</string>
     <string name="exec_time_yesterday">Yesterday</string>

@@ -35,21 +35,22 @@ jobs:
         with:
           cache-read-only: ${{ github.ref != 'refs/heads/main' && github.event_name != 'workflow_dispatch' }}
 
-      - name: Build debug APK (F-Droid flavor)
-        run: ./gradlew :app:assembleFdroidDebug --stacktrace
+      - name: Build debug & release APKs (F-Droid flavor)
+        run: ./gradlew :app:assembleFdroidDebug :app:assembleFdroidRelease --stacktrace
 
       - name: Unit tests
         run: ./gradlew :app:testFdroidDebugUnitTest --stacktrace
 
       - name: Android Lint
         run: ./gradlew :app:lintFdroidDebug --stacktrace
-        continue-on-error: true
 
-      - name: Upload APK
+      - name: Upload APKs
         uses: actions/upload-artifact@v4
         with:
-          name: ntfy-android-fdroid-debug
-          path: app/build/outputs/apk/fdroid/debug/*.apk
+          name: ntfy-android-fdroid-apks
+          path: |
+            app/build/outputs/apk/fdroid/debug/*.apk
+            app/build/outputs/apk/fdroid/release/*.apk
           if-no-files-found: error
           retention-days: 14
 

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Strings for the redesigned Home screen (channel buttons + "Active notifications" box). -->
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
     <!-- Sections -->
     <string name="home_channels_label">Channels</string>
 
