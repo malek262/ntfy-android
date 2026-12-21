@@ -42,8 +42,11 @@ data class Subscription(
     @ColumnInfo(name = "icon") val icon: String?, // content://-URI (or later other identifier)
     @ColumnInfo(name = "upAppId") val upAppId: String?, // UnifiedPush application package name
     @ColumnInfo(name = "upConnectorToken") val upConnectorToken: String?, // UnifiedPush connector token
-    @ColumnInfo(name = "displayName") val displayName: String?,
+    @ColumnInfo(name = "displayName") val displayName: String?, // Local display name (alias) for the topic
     @ColumnInfo(name = "dedicatedChannels") val dedicatedChannels: Boolean,
+    @ColumnInfo(name = "accentColor") val accentColor: String?, // Local channel accent color (hex), null = default
+    @ColumnInfo(name = "autoClearOverride", defaultValue = "-1") val autoClearOverride: Int, // See AUTO_CLEAR_*
+    @ColumnInfo(name = "alertModeOverride", defaultValue = "-1") val alertModeOverride: Int, // See ALERT_MODE_*
     @Ignore val totalCount: Int = 0, // Total notifications
     @Ignore val newCount: Int = 0, // New notifications
     @Ignore val lastActive: Long = 0, // Unix timestamp
@@ -63,7 +66,10 @@ data class Subscription(
         upAppId: String,
         upConnectorToken: String,
         displayName: String?,
-        dedicatedChannels: Boolean
+        dedicatedChannels: Boolean,
+        accentColor: String?,
+        autoClearOverride: Int,
+        alertModeOverride: Int
     ) :
             this(
                 id,
@@ -80,6 +86,9 @@ data class Subscription(
                 upConnectorToken,
                 displayName,
                 dedicatedChannels,
+                accentColor,
+                autoClearOverride,
+                alertModeOverride,
                 totalCount = 0,
                 newCount = 0,
                 lastActive = 0,
@@ -90,6 +99,17 @@ data class Subscription(
 enum class ConnectionState {
     NOT_APPLICABLE, CONNECTING, CONNECTED
 }
+
+// Per-channel override for "auto-clear on open": move a notification to history after it was opened
+const val AUTO_CLEAR_USE_GLOBAL = -1
+const val AUTO_CLEAR_MANUAL = 0
+const val AUTO_CLEAR_ON_OPEN = 1
+
+// Per-channel override for screen wake & alert behavior
+const val ALERT_MODE_USE_GLOBAL = -1
+const val ALERT_MODE_ALWAYS_WAKE = 0
+const val ALERT_MODE_FULL_SCREEN_ONLY = 1
+const val ALERT_MODE_SILENT = 2
 
 /**
  * Represents connection details for a specific baseUrl, including state and error info.
@@ -137,6 +157,9 @@ data class SubscriptionWithMetadata(
     val upConnectorToken: String?,
     val displayName: String?,
     val dedicatedChannels: Boolean,
+    val accentColor: String?,
+    val autoClearOverride: Int,
+    val alertModeOverride: Int,
     val totalCount: Int,
     val newCount: Int,
     val lastActive: Long
@@ -160,6 +183,11 @@ data class Notification(
     @ColumnInfo(name = "actions") val actions: List<Action>?,
     @Embedded(prefix = "attachment_") val attachment: Attachment?,
     @ColumnInfo(name = "deleted") val deleted: Boolean,
+    @ColumnInfo(name = "isRead", defaultValue = "0") val isRead: Boolean, // User has opened the message
+    @ColumnInfo(name = "readAt", defaultValue = "0") val readAt: Long, // Unix timestamp in seconds, 0 if unread
+    @ColumnInfo(name = "isAcknowledged", defaultValue = "0") val isAcknowledged: Boolean, // User explicitly acknowledged the message
+    @ColumnInfo(name = "isArchived", defaultValue = "0") val isArchived: Boolean, // Moved out of the active queue into history
+    @ColumnInfo(name = "snoozedUntil", defaultValue = "0") val snoozedUntil: Long, // Unix timestamp in seconds, 0 if not snoozed
     @Ignore val event: String = ApiService.EVENT_MESSAGE, // In-memory event type (message, message_delete, message_clear)
 ) {
     constructor(
@@ -178,15 +206,26 @@ data class Notification(
         icon: Icon?,
         actions: List<Action>?,
         attachment: Attachment?,
-        deleted: Boolean
+        deleted: Boolean,
+        isRead: Boolean,
+        readAt: Long,
+        isAcknowledged: Boolean,
+        isArchived: Boolean,
+        snoozedUntil: Long
     ) : this(
         id, subscriptionId, timestamp, sequenceId, title, message, contentType, encoding,
-        notificationId, priority, tags, click, icon, actions, attachment, deleted, event = ApiService.EVENT_MESSAGE
+        notificationId, priority, tags, click, icon, actions, attachment, deleted,
+        isRead, readAt, isAcknowledged, isArchived, snoozedUntil, event = ApiService.EVENT_MESSAGE
     )
 }
 
 fun Notification.isMarkdown(): Boolean {
     return contentType == "text/markdown"
+}
+
+// A notification is "active" (inbox) until it has been acknowledged and moved to history
+fun Notification.isActive(): Boolean {
+    return !deleted && !isArchived
 }
 
 @Entity
@@ -299,7 +338,7 @@ data class LogEntry(
 }
 
 @androidx.room.Database(
-    version = 18,
+    version = 19,
     entities = [
         Subscription::class,
         Notification::class,
@@ -345,6 +384,7 @@ abstract class Database : RoomDatabase() {
                     .addMigrations(MIGRATION_15_16)
                     .addMigrations(MIGRATION_16_17)
                     .addMigrations(MIGRATION_17_18)
+                    .addMigrations(MIGRATION_18_19)
                     .fallbackToDestructiveMigration(true)
                     .build()
                 this.instance = instance
@@ -485,6 +525,24 @@ abstract class Database : RoomDatabase() {
                 db.execSQL("UPDATE Notification SET sequenceId = id WHERE sequenceId = ''")
             }
         }
+
+        // Inbox lifecycle (active vs. history) and local channel customization
+        private val MIGRATION_18_19 = object : Migration(18, 19) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE Notification ADD COLUMN isRead INTEGER NOT NULL DEFAULT(0)")
+                db.execSQL("ALTER TABLE Notification ADD COLUMN readAt INTEGER NOT NULL DEFAULT(0)")
+                db.execSQL("ALTER TABLE Notification ADD COLUMN isAcknowledged INTEGER NOT NULL DEFAULT(0)")
+                db.execSQL("ALTER TABLE Notification ADD COLUMN isArchived INTEGER NOT NULL DEFAULT(0)")
+                db.execSQL("ALTER TABLE Notification ADD COLUMN snoozedUntil INTEGER NOT NULL DEFAULT(0)")
+                // Notifications whose system notification was already dismissed are considered read and
+                // archived, so that the active queue starts out clean after the upgrade
+                db.execSQL("UPDATE Notification SET isRead = 1, isAcknowledged = 1, isArchived = 1, readAt = timestamp WHERE notificationId = 0")
+
+                db.execSQL("ALTER TABLE Subscription ADD COLUMN accentColor TEXT")
+                db.execSQL("ALTER TABLE Subscription ADD COLUMN autoClearOverride INTEGER NOT NULL DEFAULT(-1)")
+                db.execSQL("ALTER TABLE Subscription ADD COLUMN alertModeOverride INTEGER NOT NULL DEFAULT(-1)")
+            }
+        }
     }
 }
 
@@ -492,9 +550,9 @@ abstract class Database : RoomDatabase() {
 interface SubscriptionDao {
     @Query("""
         SELECT 
-          s.id, s.baseUrl, s.topic, s.instant, s.mutedUntil, s.minPriority, s.autoDelete, s.insistent, s.lastNotificationId, s.icon, s.upAppId, s.upConnectorToken, s.displayName, s.dedicatedChannels,
+          s.id, s.baseUrl, s.topic, s.instant, s.mutedUntil, s.minPriority, s.autoDelete, s.insistent, s.lastNotificationId, s.icon, s.upAppId, s.upConnectorToken, s.displayName, s.dedicatedChannels, s.accentColor, s.autoClearOverride, s.alertModeOverride,
           COUNT(n.id) totalCount, 
-          COUNT(CASE n.notificationId WHEN 0 THEN NULL ELSE n.id END) newCount, 
+          COUNT(CASE WHEN n.isArchived = 0 THEN n.id END) newCount, 
           IFNULL(MAX(n.timestamp),0) AS lastActive
         FROM Subscription AS s
         LEFT JOIN Notification AS n ON s.id=n.subscriptionId AND n.deleted != 1
@@ -505,9 +563,9 @@ interface SubscriptionDao {
 
     @Query("""
         SELECT 
-          s.id, s.baseUrl, s.topic, s.instant, s.mutedUntil, s.minPriority, s.autoDelete, s.insistent, s.lastNotificationId, s.icon, s.upAppId, s.upConnectorToken, s.displayName, s.dedicatedChannels,
+          s.id, s.baseUrl, s.topic, s.instant, s.mutedUntil, s.minPriority, s.autoDelete, s.insistent, s.lastNotificationId, s.icon, s.upAppId, s.upConnectorToken, s.displayName, s.dedicatedChannels, s.accentColor, s.autoClearOverride, s.alertModeOverride,
           COUNT(n.id) totalCount, 
-          COUNT(CASE n.notificationId WHEN 0 THEN NULL ELSE n.id END) newCount, 
+          COUNT(CASE WHEN n.isArchived = 0 THEN n.id END) newCount, 
           IFNULL(MAX(n.timestamp),0) AS lastActive
         FROM Subscription AS s
         LEFT JOIN Notification AS n ON s.id=n.subscriptionId AND n.deleted != 1
@@ -518,9 +576,9 @@ interface SubscriptionDao {
 
     @Query("""
         SELECT 
-          s.id, s.baseUrl, s.topic, s.instant, s.mutedUntil, s.minPriority, s.autoDelete, s.insistent, s.lastNotificationId, s.icon, s.upAppId, s.upConnectorToken, s.displayName, s.dedicatedChannels,
+          s.id, s.baseUrl, s.topic, s.instant, s.mutedUntil, s.minPriority, s.autoDelete, s.insistent, s.lastNotificationId, s.icon, s.upAppId, s.upConnectorToken, s.displayName, s.dedicatedChannels, s.accentColor, s.autoClearOverride, s.alertModeOverride,
           COUNT(n.id) totalCount, 
-          COUNT(CASE n.notificationId WHEN 0 THEN NULL ELSE n.id END) newCount, 
+          COUNT(CASE WHEN n.isArchived = 0 THEN n.id END) newCount, 
           IFNULL(MAX(n.timestamp),0) AS lastActive
         FROM Subscription AS s
         LEFT JOIN Notification AS n ON s.id=n.subscriptionId AND n.deleted != 1
@@ -531,9 +589,9 @@ interface SubscriptionDao {
 
     @Query("""
         SELECT 
-          s.id, s.baseUrl, s.topic, s.instant, s.mutedUntil, s.minPriority, s.autoDelete, s.insistent, s.lastNotificationId, s.icon, s.upAppId, s.upConnectorToken, s.displayName, s.dedicatedChannels,
+          s.id, s.baseUrl, s.topic, s.instant, s.mutedUntil, s.minPriority, s.autoDelete, s.insistent, s.lastNotificationId, s.icon, s.upAppId, s.upConnectorToken, s.displayName, s.dedicatedChannels, s.accentColor, s.autoClearOverride, s.alertModeOverride,
           COUNT(n.id) totalCount, 
-          COUNT(CASE n.notificationId WHEN 0 THEN NULL ELSE n.id END) newCount, 
+          COUNT(CASE WHEN n.isArchived = 0 THEN n.id END) newCount, 
           IFNULL(MAX(n.timestamp),0) AS lastActive
         FROM Subscription AS s
         LEFT JOIN Notification AS n ON s.id=n.subscriptionId AND n.deleted != 1
@@ -544,9 +602,9 @@ interface SubscriptionDao {
 
     @Query("""
         SELECT 
-          s.id, s.baseUrl, s.topic, s.instant, s.mutedUntil, s.minPriority, s.autoDelete, s.insistent, s.lastNotificationId, s.icon, s.upAppId, s.upConnectorToken, s.displayName, s.dedicatedChannels,
+          s.id, s.baseUrl, s.topic, s.instant, s.mutedUntil, s.minPriority, s.autoDelete, s.insistent, s.lastNotificationId, s.icon, s.upAppId, s.upConnectorToken, s.displayName, s.dedicatedChannels, s.accentColor, s.autoClearOverride, s.alertModeOverride,
           COUNT(n.id) totalCount, 
-          COUNT(CASE n.notificationId WHEN 0 THEN NULL ELSE n.id END) newCount, 
+          COUNT(CASE WHEN n.isArchived = 0 THEN n.id END) newCount, 
           IFNULL(MAX(n.timestamp),0) AS lastActive
         FROM Subscription AS s
         LEFT JOIN Notification AS n ON s.id=n.subscriptionId AND n.deleted != 1
@@ -575,6 +633,9 @@ interface SubscriptionDao {
     """)
     fun getLastNotificationId(subscriptionIds: Collection<Long>): String?
 
+    @Query("UPDATE subscription SET instant = 1")
+    fun enableInstantForAll()
+
     @Query("UPDATE subscription SET icon = :icon WHERE id = :subscriptionId")
     fun updateSubscriptionIcon(subscriptionId: Long, icon: String?)
 
@@ -602,6 +663,88 @@ interface NotificationDao {
         ORDER BY timestamp DESC
     """)
     fun listFlowFiltered(subscriptionId: Long, query: String): Flow<List<Notification>>
+
+    // Active (inbox) notifications: everything that has not been acknowledged and archived yet
+    @Query("SELECT * FROM notification WHERE subscriptionId = :subscriptionId AND deleted != 1 AND isArchived = 0 ORDER BY timestamp DESC")
+    fun listActiveFlow(subscriptionId: Long): Flow<List<Notification>>
+
+    // History: acknowledged/archived notifications
+    @Query("SELECT * FROM notification WHERE subscriptionId = :subscriptionId AND deleted != 1 AND isArchived = 1 ORDER BY timestamp DESC")
+    fun listHistoryFlow(subscriptionId: Long): Flow<List<Notification>>
+
+    @Query("""
+        SELECT * FROM notification
+        WHERE subscriptionId = :subscriptionId
+        AND deleted != 1
+        AND isArchived = 1
+        AND (
+            title LIKE '%' || :query || '%' COLLATE NOCASE
+            OR message LIKE '%' || :query || '%' COLLATE NOCASE
+            OR tags LIKE '%' || :query || '%' COLLATE NOCASE
+        )
+        ORDER BY timestamp DESC
+    """)
+    fun listHistoryFilteredFlow(subscriptionId: Long, query: String): Flow<List<Notification>>
+
+    // Newest notification of every subscription, active or archived (channel row previews)
+    @Query("""
+        SELECT * FROM notification
+        WHERE deleted != 1
+        AND timestamp = (
+            SELECT MAX(n2.timestamp) FROM notification AS n2
+            WHERE n2.subscriptionId = notification.subscriptionId AND n2.deleted != 1
+        )
+    """)
+    fun listLatestFlow(): Flow<List<Notification>>
+
+    // Newest active notifications across all subscriptions (home feed)
+    @Query("SELECT * FROM notification WHERE deleted != 1 AND isArchived = 0 ORDER BY timestamp DESC LIMIT :limit")
+    fun listActiveFeedFlow(limit: Int): Flow<List<Notification>>
+
+    @Query("SELECT COUNT(*) FROM notification WHERE subscriptionId = :subscriptionId AND deleted != 1 AND isArchived = 1")
+    fun countHistory(subscriptionId: Long): Int
+
+    @Query("SELECT COUNT(*) FROM notification WHERE deleted != 1 AND isArchived = 0")
+    fun countActive(): Int
+
+    @Query("SELECT notificationId FROM notification WHERE subscriptionId = :subscriptionId AND deleted != 1 AND isArchived = 0 AND notificationId != 0")
+    fun listActiveNotificationIds(subscriptionId: Long): List<Int>
+
+    @Query("SELECT notificationId FROM notification WHERE deleted != 1 AND isArchived = 0 AND notificationId != 0")
+    fun listAllActiveNotificationIds(): List<Int>
+
+    @Query("UPDATE notification SET isRead = 1, notificationId = 0, readAt = CASE WHEN readAt = 0 THEN :readAt ELSE readAt END WHERE id = :notificationId")
+    fun markAsRead(notificationId: String, readAt: Long)
+
+    @Query("""
+        UPDATE notification
+        SET isRead = 1, isAcknowledged = 1, isArchived = 1, notificationId = 0,
+            readAt = CASE WHEN readAt = 0 THEN :readAt ELSE readAt END
+        WHERE id = :notificationId
+    """)
+    fun acknowledge(notificationId: String, readAt: Long)
+
+    @Query("""
+        UPDATE notification
+        SET isRead = 1, isAcknowledged = 1, isArchived = 1, notificationId = 0,
+            readAt = CASE WHEN readAt = 0 THEN :readAt ELSE readAt END
+        WHERE subscriptionId = :subscriptionId AND deleted != 1 AND isArchived = 0
+    """)
+    fun acknowledgeAll(subscriptionId: Long, readAt: Long)
+
+    @Query("""
+        UPDATE notification
+        SET isRead = 1, isAcknowledged = 1, isArchived = 1, notificationId = 0,
+            readAt = CASE WHEN readAt = 0 THEN :readAt ELSE readAt END
+        WHERE deleted != 1 AND isArchived = 0
+    """)
+    fun acknowledgeAllGlobal(readAt: Long)
+
+    @Query("UPDATE notification SET isRead = 0, isAcknowledged = 0, isArchived = 0, readAt = 0 WHERE id = :notificationId")
+    fun restoreToActive(notificationId: String)
+
+    @Query("UPDATE notification SET snoozedUntil = :snoozedUntil WHERE id = :notificationId")
+    fun setSnoozedUntil(notificationId: String, snoozedUntil: Long)
 
     @Query("SELECT * FROM notification WHERE deleted = 1 AND attachment_contentUri <> ''")
     fun listDeletedWithAttachments(): List<Notification>

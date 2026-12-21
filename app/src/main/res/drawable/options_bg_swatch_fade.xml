@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 24dp trailing fade of the accent swatch row (H6): transparent at the start, sheet surface at
+     the end, so the row reads as scrollable and no swatch ends on a hard edge. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <gradient
+        android:angle="0"
+        android:startColor="@android:color/transparent"
+        android:endColor="@color/exec_surface" />
+</shape>

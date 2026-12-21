@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Permission card (H8): fixed 88dp height for all three cards, content vertically centred,
+     a fixed 24dp icon slot so every glyph renders at the same optical size, and "Grant" at the
+     trailing edge as a text button instead of a second line. The rounded surface + border are
+     applied in code. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="88dp"
+    android:clickable="true"
+    android:focusable="true"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingStart="16dp"
+    android:paddingEnd="8dp">
+
+    <FrameLayout
+        android:layout_width="24dp"
+        android:layout_height="24dp">
+
+        <ImageView
+            android:id="@+id/settings_chip_icon"
+            android:layout_width="24dp"
+            android:layout_height="24dp"
+            android:contentDescription="@null"
+            android:scaleType="fitCenter" />
+    </FrameLayout>
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="12dp"
+        android:layout_marginEnd="8dp"
+        android:layout_weight="1"
+        android:gravity="center_vertical"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/settings_chip_label"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:fontFamily="@font/inter_semibold"
+            android:textColor="@color/exec_text_primary"
+            android:textSize="14sp" />
+
+        <TextView
+            android:id="@+id/settings_chip_state"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:fontFamily="@font/inter_regular"
+            android:textColor="@color/exec_text_secondary"
+            android:textSize="12sp" />
+    </LinearLayout>
+
+    <!-- 48dp text button, only visible while the permission is missing -->
+    <TextView
+        android:id="@+id/settings_chip_action"
+        android:layout_width="wrap_content"
+        android:layout_height="48dp"
+        android:minWidth="48dp"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center"
+        android:paddingStart="12dp"
+        android:paddingEnd="12dp"
+        android:fontFamily="@font/inter_semibold"
+        android:text="@string/settings_behavior_chip_grant"
+        android:textColor="@color/exec_warning"
+        android:textSize="13sp" />
+</LinearLayout>

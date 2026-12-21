@@ -3,7 +3,7 @@ package io.heckel.ntfy.app
 import android.app.Application
 import android.net.ConnectivityManager
 import android.net.Network
-import com.google.android.material.color.DynamicColors
+import androidx.appcompat.app.AppCompatDelegate
 import io.heckel.ntfy.db.Repository
 import io.heckel.ntfy.service.SubscriberServiceManager
 import io.heckel.ntfy.util.Log
@@ -25,10 +25,14 @@ class Application : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        if (repository.getDynamicColorsEnabled()) {
-            DynamicColors.applyToActivitiesIfAvailable(this)
-        }
+        // Dark-only app: apply night mode before any activity is created
+        AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_YES)
         registerNetworkCallback()
+        // Without Firebase every subscription must use instant delivery. The subscription Flow then
+        // re-emits and MainActivity starts the WebSocket service.
+        ioScope.launch {
+            repository.migrateInstantDeliveryWithoutFirebase()
+        }
     }
 
     private fun registerNetworkCallback() {

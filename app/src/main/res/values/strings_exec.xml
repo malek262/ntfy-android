@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+    <!-- Shared strings of the executive dark redesign (reader, inbox, design system) -->
+    <string name="exec_time_today">Today</string>
+    <string name="exec_time_yesterday">Yesterday</string>
+
+    <string name="exec_priority_urgent">Urgent</string>
+    <string name="exec_priority_high">High</string>
+    <string name="exec_priority_default">Default</string>
+    <string name="exec_priority_low">Low</string>
+    <string name="exec_priority_min">Min</string>
+
+    <string name="exec_reader_acknowledge">Acknowledge</string>
+    <string name="exec_reader_copy">Copy</string>
+    <string name="exec_reader_share">Share</string>
+    <string name="exec_reader_attachment_open">Open</string>
+    <string name="exec_reader_attachment_download">Download</string>
+    <string name="exec_reader_attachment_downloading">Downloading attachment</string>
+    <string name="exec_reader_attachment_open_failed">Unable to open attachment</string>
+
+    <string name="exec_acknowledged_toast">Acknowledged</string>
+    <string name="exec_snoozed_toast">Snoozed for %1$d minutes</string>
+    <string name="exec_copied_toast">Copied</string>
+
+    <string name="exec_accent_default">Default</string>
+    <string name="exec_accent_slate">Slate</string>
+    <string name="exec_accent_sage">Sage</string>
+    <string name="exec_accent_sand">Sand</string>
+    <string name="exec_accent_clay">Clay</string>
+    <string name="exec_accent_terracotta">Terracotta</string>
+    <string name="exec_accent_rose">Rose</string>
+    <string name="exec_accent_olive">Olive</string>
+    <string name="exec_accent_sea">Sea</string>
+
+    <!-- Review round 1: message reader sheet -->
+    <string name="exec_reader_close_description">Close</string>
+    <string name="exec_reader_channel_overline">Channel</string>
+    <string name="exec_reader_open_channel_description">Open channel %1$s</string>
+    <string name="exec_reader_tags_description">Tags</string>
+
+    <!-- Review round 1: channel screen -->
+    <string name="exec_channel_end_of_day">That\'s everything for today</string>
+    <string name="exec_priority_level_format">%1$s P%2$d</string>
+    <string name="exec_channel_search_description">Search history</string>
+
+    <!-- Review round 2: channel screen -->
+    <string name="exec_channel_history_empty_title">No history yet</string>
+    <string name="exec_channel_history_empty_subtitle">Messages you acknowledge appear here</string>
+    <string name="exec_channel_load_older">Load older</string>
+    <string name="exec_channel_card_acknowledge_description">Acknowledge message</string>
+    <string name="exec_channel_card_copy_description">Copy message</string>
+    <string name="exec_channel_card_snooze_description">Snooze for 15 minutes</string>
+</resources>

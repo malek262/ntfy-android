@@ -2,24 +2,37 @@ package io.heckel.ntfy.ui
 
 import android.Manifest
 import android.app.Activity
-import android.content.*
+import android.content.ActivityNotFoundException
+import android.content.ContentValues
+import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.ColorStateList
 import android.graphics.Bitmap
+import android.graphics.Color
+import android.graphics.drawable.Drawable
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
-import android.text.util.Linkify
+import android.util.TypedValue
+import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.widget.*
-import androidx.cardview.widget.CardView
-import androidx.constraintlayout.helper.widget.Flow
-import androidx.constraintlayout.widget.ConstraintLayout
+import android.widget.ImageView
+import android.widget.ImageButton
+import android.widget.LinearLayout
+import android.widget.PopupMenu
+import android.widget.TextView
+import android.widget.Toast
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
-import androidx.core.view.allViews
+import androidx.core.net.toUri
+import androidx.core.view.doOnPreDraw
+import androidx.core.view.isVisible
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
@@ -34,35 +47,197 @@ import io.heckel.ntfy.msg.DownloadType
 import io.heckel.ntfy.msg.NotificationService
 import io.heckel.ntfy.msg.NotificationService.Companion.ACTION_COPY
 import io.heckel.ntfy.msg.NotificationService.Companion.ACTION_VIEW
-import io.heckel.ntfy.util.*
-import io.noties.markwon.Markwon
+import io.heckel.ntfy.util.Log
+import io.heckel.ntfy.util.MessagePreview
+import io.heckel.ntfy.util.PRIORITY_MAX
+import io.heckel.ntfy.util.canOpenAttachment
+import io.heckel.ntfy.util.copyToClipboard
+import io.heckel.ntfy.util.decodeMessage
+import io.heckel.ntfy.util.ensureSafeNewFile
+import io.heckel.ntfy.util.FileInfo
+import io.heckel.ntfy.util.fileName
+import io.heckel.ntfy.util.formatActionLabel
+import io.heckel.ntfy.util.formatBytes
+import io.heckel.ntfy.util.formatDateShort
+import io.heckel.ntfy.util.maybeFileStat
+import io.heckel.ntfy.util.mimeTypeToIconResource
+import io.heckel.ntfy.util.readBitmapFromUriOrNull
+import io.heckel.ntfy.util.splitTags
+import io.heckel.ntfy.util.supportedImage
+import io.heckel.ntfy.util.toEmoji
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.GlobalScope
 import kotlinx.coroutines.launch
-import me.saket.bettermovementmethod.BetterLinkMovementMethod
-import androidx.core.net.toUri
 
-class DetailAdapter(private val activity: Activity, private val lifecycleScope: CoroutineScope, private val repository: Repository, private val onClick: (Notification) -> Unit, private val onLongClick: (Notification) -> Unit) :
-    ListAdapter<Notification, DetailAdapter.DetailViewHolder>(TopicDiffCallback) {
-    private val markwon: Markwon = MarkwonFactory.createForMessage(activity)
+/**
+ * One row of the channel list: either a date separator or a notification card.
+ */
+sealed class DetailItem {
+    data class DateSeparator(val label: String) : DetailItem()
+    data class Card(val notification: Notification) : DetailItem()
+    data class Footer(val label: String) : DetailItem()
+    data class LoadMore(val label: String) : DetailItem()
+}
+
+/**
+ * The two shared chips of the channel screen and the reader: one priority badge (28dp, 8dp radius,
+ * 12% tint of the priority role plus a 1dp outline in the role colour) and one tag chip. Every
+ * surface must build them through here so a message looks identical wherever it appears.
+ */
+internal object ChannelBadgeKit {
+    const val BADGE_HEIGHT_DP = 28
+    const val BADGE_RADIUS_DP = 8
+    private const val TINT_RATIO = 0.12f
+
+    /** 12% of [overlay] blended over [base]. */
+    fun tintOver(base: Int, overlay: Int, ratio: Float = TINT_RATIO): Int = Color.rgb(
+        (Color.red(base) * (1f - ratio) + Color.red(overlay) * ratio).toInt(),
+        (Color.green(base) * (1f - ratio) + Color.green(overlay) * ratio).toInt(),
+        (Color.blue(base) * (1f - ratio) + Color.blue(overlay) * ratio).toInt()
+    )
+
+    /** Applies the canonical priority badge to [view]; the label is "Urgent P5", "Default P3", … */
+    fun bindPriorityBadge(view: TextView, priority: Int) {
+        val context = view.context
+        val role = Design.priorityColor(context, priority)
+        view.text = context.getString(
+            R.string.exec_priority_level_format,
+            Design.priorityLabel(context, priority),
+            priority
+        )
+        view.setTextColor(role)
+        view.textSize = 12f
+        view.gravity = Gravity.CENTER_VERTICAL
+        view.setPadding(Design.dp(context, 8), 0, Design.dp(context, 8), 0)
+        view.background = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = Design.dp(context, BADGE_RADIUS_DP).toFloat()
+            setColor(tintOver(Design.surface(context), role))
+            setStroke(Design.dp(context, 1), role)
+        }
+    }
+
+    /** "white_check_mark" becomes "✅ White check mark"; unknown tags keep their readable form. */
+    fun humaniseTag(tag: String): String {
+        val trimmed = tag.trim().removeSurrounding(":")
+        val words = trimmed.replace('_', ' ').replace('-', ' ')
+            .split(' ')
+            .filter { it.isNotEmpty() }
+            .joinToString(" ")
+        val readable = words.replaceFirstChar { it.uppercase() }
+        val emoji = toEmoji(trimmed)
+        return if (emoji.isNullOrEmpty()) readable else "$emoji $readable"
+    }
+
+    /** The single tag chip component: 32dp tall, 8dp radius, 12sp Inter, humanised label. */
+    fun tagChip(context: Context, tag: String, marginEndDp: Int): TextView {
+        val pill = TextView(context)
+        pill.text = humaniseTag(tag)
+        pill.textSize = 12f
+        pill.gravity = Gravity.CENTER_VERTICAL
+        pill.setTextColor(Design.textSecondary(context))
+        pill.setBackgroundResource(R.drawable.channel_bg_tag)
+        val horizontal = Design.dp(context, 8)
+        pill.setPadding(horizontal, 0, horizontal, 0)
+        val params = LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+            Design.dp(context, 32)
+        )
+        params.marginEnd = Design.dp(context, marginEndDp)
+        pill.layoutParams = params
+        return pill
+    }
+}
+
+/**
+ * Channel list: date separators + restyled notification cards (Active and History tab).
+ */
+class DetailAdapter(
+    private val activity: Activity,
+    private val lifecycleScope: CoroutineScope,
+    private val repository: Repository,
+    private val onClick: (Notification) -> Unit,
+    private val onLongClick: (Notification) -> Unit,
+    private val onLoadOlder: () -> Unit = {}
+) : ListAdapter<DetailItem, RecyclerView.ViewHolder>(DetailItemDiffCallback) {
+
     val selected = mutableSetOf<String>() // Notification IDs
 
-    /* Creates and inflates view and return TopicViewHolder. */
-    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): DetailViewHolder {
-        val view = LayoutInflater.from(parent.context)
-            .inflate(R.layout.fragment_detail_item, parent, false)
-        return DetailViewHolder(activity, lifecycleScope, repository, markwon, view, selected, onClick, onLongClick)
+    // Quick actions are only rendered on the Active tab. The flag is read when a row is bound;
+    // switching tabs always submits a different list, so the diff rebinds the rows. Do not notify
+    // here: a manual notify would race with the diff that submitList() is about to dispatch.
+    var activeTab: Boolean = true
+
+    // Channel display name, used by MessagePreview to drop channel echoes from the previews
+    var channelName: String = ""
+
+    override fun getItemViewType(position: Int): Int = when (getItem(position)) {
+        is DetailItem.DateSeparator -> VIEW_TYPE_SEPARATOR
+        is DetailItem.Card -> VIEW_TYPE_CARD
+        is DetailItem.Footer -> VIEW_TYPE_FOOTER
+        is DetailItem.LoadMore -> VIEW_TYPE_LOAD_MORE
     }
 
-    /* Gets current topic and uses it to bind view. */
-    override fun onBindViewHolder(holder: DetailViewHolder, position: Int) {
-        holder.bind(getItem(position))
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
+        val inflater = LayoutInflater.from(parent.context)
+        return when (viewType) {
+            VIEW_TYPE_SEPARATOR -> SeparatorViewHolder(
+                inflater.inflate(R.layout.item_channel_date_separator, parent, false)
+            )
+            VIEW_TYPE_FOOTER -> FooterViewHolder(TextView(parent.context).apply {
+                layoutParams = RecyclerView.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                )
+                gravity = Gravity.CENTER
+                val vertical = Design.dp(context, 20)
+                setPadding(0, vertical, 0, vertical)
+                textSize = 13f
+                setTextColor(Design.textMetadata(context))
+                maxLines = 1
+            })
+            VIEW_TYPE_LOAD_MORE -> LoadMoreViewHolder(TextView(parent.context).apply {
+                layoutParams = RecyclerView.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    Design.dp(context, 48)
+                )
+                gravity = Gravity.CENTER
+                setBackgroundResource(R.drawable.channel_bg_button)
+                val horizontal = Design.dp(context, 16)
+                setPadding(horizontal, 0, horizontal, 0)
+                textSize = 13f
+                setTextColor(Design.textPrimary(context))
+                isAllCaps = false
+                maxLines = 1
+                isClickable = true
+                isFocusable = true
+            }, onLoadOlder)
+            else -> CardViewHolder(
+                activity,
+                lifecycleScope,
+                repository,
+                inflater.inflate(R.layout.item_channel_notification, parent, false),
+                selected,
+                { notification -> onClick(notification) },
+                { notification -> onLongClick(notification) }
+            )
+        }
     }
 
-    fun get(position: Int): Notification {
-        return getItem(position)
+    override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
+        when (val item = getItem(position)) {
+            is DetailItem.DateSeparator -> (holder as SeparatorViewHolder).bind(item)
+            is DetailItem.Footer -> (holder as FooterViewHolder).bind(item)
+            is DetailItem.LoadMore -> (holder as LoadMoreViewHolder).bind(item)
+            is DetailItem.Card -> (holder as CardViewHolder).bind(item.notification, activeTab, channelName)
+        }
     }
+
+    fun get(position: Int): DetailItem = getItem(position)
+
+    /** Notification at [position], or null if the row is a date separator. */
+    fun notificationAt(position: Int): Notification? = (getItem(position) as? DetailItem.Card)?.notification
 
     fun toggleSelection(notificationId: String) {
         if (selected.contains(notificationId)) {
@@ -70,205 +245,258 @@ class DetailAdapter(private val activity: Activity, private val lifecycleScope: 
         } else {
             selected.add(notificationId)
         }
-
-        if (selected.isNotEmpty()) {
-            val listIds = currentList.map { notification -> notification.id }
-            val notificationPosition = listIds.indexOf(notificationId)
-            notifyItemChanged(notificationPosition)
+        val position = currentList.indexOfFirst { it is DetailItem.Card && it.notification.id == notificationId }
+        if (position >= 0) {
+            notifyItemChanged(position)
         }
     }
 
-    /* ViewHolder for Topic, takes in the inflated view and the onClick behavior. */
-    class DetailViewHolder(
+    class SeparatorViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
+        private val labelView: TextView = itemView.findViewById(R.id.channel_date_separator_text)
+
+        fun bind(item: DetailItem.DateSeparator) {
+            labelView.text = item.label
+        }
+    }
+
+    /* Centred end-of-list line under the last card (Active tab). */
+    class FooterViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
+        fun bind(item: DetailItem.Footer) {
+            (itemView as TextView).text = item.label
+        }
+    }
+
+    /* 48dp "Load older" footer shown when the History list is truncated. */
+    class LoadMoreViewHolder(itemView: View, private val onLoadOlder: () -> Unit) :
+        RecyclerView.ViewHolder(itemView) {
+        fun bind(item: DetailItem.LoadMore) {
+            val view = itemView as TextView
+            view.text = item.label
+            view.setOnClickListener { onLoadOlder() }
+        }
+    }
+
+    /* ViewHolder for a notification card. */
+    class CardViewHolder(
         private val activity: Activity,
         private val lifecycleScope: CoroutineScope,
         private val repository: Repository,
-        private val markwon: Markwon,
         itemView: View,
         private val selected: Set<String>,
         val onClick: (Notification) -> Unit,
         val onLongClick: (Notification) -> Unit
-    ) :
-        RecyclerView.ViewHolder(itemView) {
+    ) : RecyclerView.ViewHolder(itemView) {
         private var notification: Notification? = null
-        private val layout: View = itemView.findViewById(R.id.detail_item_layout)
-        private val cardView: CardView = itemView.findViewById(R.id.detail_item_card)
-        private val priorityImageView: ImageView = itemView.findViewById(R.id.detail_item_priority_image)
-        private val dateView: TextView = itemView.findViewById(R.id.detail_item_date_text)
-        private val titleView: TextView = itemView.findViewById(R.id.detail_item_title_text)
-        private val messageView: TextView = itemView.findViewById(R.id.detail_item_message_text)
-        private val iconView: ImageView = itemView.findViewById(R.id.detail_item_icon)
-        private val newDotImageView: View = itemView.findViewById(R.id.detail_item_new_dot)
-        private val tagsView: TextView = itemView.findViewById(R.id.detail_item_tags_text)
-        private val menuButton: ImageButton = itemView.findViewById(R.id.detail_item_menu_button)
-        private val attachmentImageView: ImageView = itemView.findViewById(R.id.detail_item_attachment_image)
-        private val attachmentBoxView: View = itemView.findViewById(R.id.detail_item_attachment_file_box)
-        private val attachmentIconView: ImageView = itemView.findViewById(R.id.detail_item_attachment_file_icon)
-        private val attachmentInfoView: TextView = itemView.findViewById(R.id.detail_item_attachment_file_info)
-        private val actionsWrapperView: ConstraintLayout = itemView.findViewById(R.id.detail_item_actions_wrapper)
-        private val actionsFlow: Flow = itemView.findViewById(R.id.detail_item_actions_flow)
+        private val rootView: View = itemView.findViewById(R.id.channel_card_root)
+        private val accentView: View = itemView.findViewById(R.id.channel_card_accent)
+        private val contentView: View = itemView.findViewById(R.id.channel_card_content)
+        private val titleView: TextView = itemView.findViewById(R.id.channel_card_title)
+        private val timestampView: TextView = itemView.findViewById(R.id.channel_card_timestamp)
+        private val messageView: TextView = itemView.findViewById(R.id.channel_card_message)
+        private val readFullView: TextView = itemView.findViewById(R.id.channel_card_read_full)
+        private val pillsView: View = itemView.findViewById(R.id.channel_card_pills)
+        private val priorityView: TextView = itemView.findViewById(R.id.channel_card_priority)
+        private val tagsView: LinearLayout = itemView.findViewById(R.id.channel_card_tags)
+        private val attachmentImageView: ImageView = itemView.findViewById(R.id.channel_card_attachment_image)
+        private val attachmentBoxView: View = itemView.findViewById(R.id.channel_card_attachment_box)
+        private val attachmentIconView: ImageView = itemView.findViewById(R.id.channel_card_attachment_icon)
+        private val attachmentInfoView: TextView = itemView.findViewById(R.id.channel_card_attachment_info)
+        private val serverActionsView: LinearLayout = itemView.findViewById(R.id.channel_card_server_actions)
+        private val quickActionsView: View = itemView.findViewById(R.id.channel_card_quick_actions)
+        private val acknowledgeView: TextView = itemView.findViewById(R.id.channel_card_acknowledge)
+        private val copyView: ImageButton = itemView.findViewById(R.id.channel_card_copy)
+        private val snoozeView: ImageButton = itemView.findViewById(R.id.channel_card_snooze)
 
-        fun bind(notification: Notification) {
+        fun bind(notification: Notification, activeTab: Boolean, channelName: String) {
             this.notification = notification
 
             val context = itemView.context
-            val unmatchedTags = unmatchedTags(splitTags(notification.tags))
-            val message = maybeAppendActionErrors(formatMessage(notification), notification)
+            val compact = repository.getCardDensity() == Repository.CARD_DENSITY_COMPACT
+            val urgent = notification.priority >= PRIORITY_MAX
 
-            dateView.text = formatDateShort(notification.timestamp)
-            if (notification.isMarkdown()) {
-                messageView.autoLinkMask = 0
-                markwon.setMarkdown(messageView, message.toString())
-            } else {
-                messageView.autoLinkMask = Linkify.WEB_URLS
-                messageView.text = message
+            // Card chrome: 12dp radius; urgent rows get the surface-high + urgent tint treatment
+            rootView.background = cardBackground(context, selected.contains(notification.id), urgent)
+            val padding = Design.dp(context, if (compact) 10 else 12)
+            contentView.setPadding(padding, padding, padding, padding)
+            (itemView.layoutParams as? RecyclerView.LayoutParams)?.let { params ->
+                params.bottomMargin = Design.dp(context, if (compact) 6 else 8)
+                itemView.layoutParams = params
             }
-            messageView.movementMethod = BetterLinkMovementMethod.getInstance()
-            messageView.setOnClickListener {
-                // Click & Long-click listeners on the text as well, because "autoLink=web" makes them
-                // clickable, and so we cannot rely on the underlying card to perform the action.
-                // It's weird because "layout" is the ripple-able, but the card is clickable.
-                // See https://github.com/binwiederhier/ntfy/issues/226
-                layout.ripple(lifecycleScope)
-                onClick(notification)
+
+            // 4dp leading rail in the priority role on every card
+            accentView.layoutParams = accentView.layoutParams.apply {
+                width = Design.dp(context, 4)
             }
-            messageView.setOnLongClickListener {
-                onLongClick(notification); true
+            accentView.background = bar(Design.priorityColor(context, notification.priority))
+
+            // Previews never leak markdown markers and follow the same template on every card
+            val decoded = decodeMessage(notification)
+            val rowTitle = MessagePreview.titleFor(notification.title, decoded, channelName)
+            titleView.isVisible = rowTitle != null
+            titleView.text = rowTitle.orEmpty()
+
+            timestampView.text = Design.formatTimestamp(context, notification.timestamp)
+
+            // Every card carries the canonical priority badge, including low priorities
+            // ("Default P3", "Low P2"): priority is the primary axis of the list.
+            ChannelBadgeKit.bindPriorityBadge(priorityView, notification.priority)
+
+            messageView.maxLines = if (compact) 2 else 3
+            messageView.text = MessagePreview.bodyFor(notification.title, decoded, channelName)
+            updateReadFullVisibility()
+            // The layout only exists after the first measure pass; ignore the callback if the
+            // holder was rebound to another notification in the meantime
+            messageView.doOnPreDraw {
+                if (this@CardViewHolder.notification?.id == notification.id) {
+                    updateReadFullVisibility()
+                }
             }
-            newDotImageView.visibility = if (notification.notificationId == 0) View.GONE else View.VISIBLE
-            cardView.setOnClickListener { onClick(notification) }
-            cardView.setOnLongClickListener { onLongClick(notification); true }
-            if (notification.title != "") {
-                titleView.visibility = View.VISIBLE
-                titleView.text = formatTitle(notification)
-            } else {
-                titleView.visibility = View.GONE
-            }
-            if (unmatchedTags.isNotEmpty()) {
-                tagsView.visibility = View.VISIBLE
-                tagsView.text = context.getString(R.string.detail_item_tags, unmatchedTags.joinToString(", "))
-            } else {
-                tagsView.visibility = View.GONE
-            }
-            if (selected.contains(notification.id)) {
-                cardView.setCardBackgroundColor(Colors.cardSelectedBackgroundColor(context))
-            } else {
-                cardView.setCardBackgroundColor(Colors.cardBackgroundColor(context))
-            }
+
+            renderPills(context, notification)
+
+            // Attachment + server actions (behavior unchanged, only restyled)
             val attachment = notification.attachment
             val attachmentFileStat = maybeFileStat(context, attachment?.contentUri)
-            val iconFileStat = maybeFileStat(context, notification.icon?.contentUri)
-            renderPriority(context, notification)
-            resetCardButtons()
-            maybeRenderMenu(context, notification, attachmentFileStat)
             maybeRenderAttachment(context, notification, attachmentFileStat)
-            maybeRenderIcon(context, notification, iconFileStat)
             maybeRenderActions(context, notification)
+            attachmentBoxView.background = nestedBoxBackground(context)
+            attachmentIconView.setColorFilter(Design.textSecondary(context))
+
+            // Quick actions: Active tab only, and only if enabled in the settings
+            val showQuickActions = activeTab && repository.getCardQuickActions()
+            quickActionsView.isVisible = showQuickActions
+            acknowledgeView.background = acknowledgePillBackground(context)
+            copyView.setBackgroundResource(R.drawable.channel_bg_button)
+            snoozeView.setBackgroundResource(R.drawable.channel_bg_button)
+            if (showQuickActions) {
+                acknowledgeView.setOnClickListener {
+                    lifecycleScope.launch(Dispatchers.IO) {
+                        InboxActions.acknowledge(context, repository, notification)
+                    }
+                    Toast
+                        .makeText(context, R.string.exec_acknowledged_toast, Toast.LENGTH_SHORT)
+                        .show()
+                }
+                copyView.setOnClickListener {
+                    copyToClipboard(context, context.getString(R.string.channel_card_copy_label), decodeMessage(notification))
+                }
+                snoozeView.setOnClickListener {
+                    lifecycleScope.launch(Dispatchers.IO) {
+                        InboxActions.snooze(context, repository, notification, SNOOZE_MINUTES)
+                    }
+                    Toast
+                        .makeText(context, context.getString(R.string.exec_snoozed_toast, SNOOZE_MINUTES), Toast.LENGTH_SHORT)
+                        .show()
+                }
+            }
+
+            rootView.setOnClickListener { onClick(notification) }
+            rootView.setOnLongClickListener { onLongClick(notification); true }
         }
 
-        private fun maybeMarkdown(message: String, notification: Notification): CharSequence {
-             if (notification.isMarkdown()) {
-                return markwon.toMarkdown(message)
-            }
-            return message
+        private fun updateReadFullVisibility() {
+            val layout = messageView.layout
+            // getEllipsisCount() indexes an array sized by the actual line count: only the last
+            // laid-out line may be queried, anything else throws IndexOutOfBoundsException
+            val lastLine = (layout?.lineCount ?: 0) - 1
+            readFullView.isVisible = layout != null && lastLine >= 0 && layout.getEllipsisCount(lastLine) > 0
         }
 
-        private fun renderPriority(context: Context, notification: Notification) {
-            when (notification.priority) {
-                PRIORITY_MIN -> {
-                    priorityImageView.visibility = View.VISIBLE
-                    priorityImageView.setImageDrawable(ContextCompat.getDrawable(context, R.drawable.ic_priority_1_24dp))
-                }
-                PRIORITY_LOW -> {
-                    priorityImageView.visibility = View.VISIBLE
-                    priorityImageView.setImageDrawable(ContextCompat.getDrawable(context, R.drawable.ic_priority_2_24dp))
-                }
-                PRIORITY_DEFAULT -> {
-                    priorityImageView.visibility = View.GONE
-                }
-                PRIORITY_HIGH -> {
-                    priorityImageView.visibility = View.VISIBLE
-                    priorityImageView.setImageDrawable(ContextCompat.getDrawable(context, R.drawable.ic_priority_4_24dp))
-                }
-                PRIORITY_MAX -> {
-                    priorityImageView.visibility = View.VISIBLE
-                    priorityImageView.setImageDrawable(ContextCompat.getDrawable(context, R.drawable.ic_priority_5_24dp))
-                }
+        private fun renderPills(context: Context, notification: Notification) {
+            tagsView.removeAllViews()
+            // Tags shorter than two characters read as a close button and are dropped
+            val tags = MessagePreview.visibleTags(splitTags(notification.tags)).take(MAX_TAG_PILLS)
+
+            tags.forEach { tag ->
+                tagsView.addView(ChannelBadgeKit.tagChip(context, tag, marginEndDp = 4))
             }
+
+            pillsView.isVisible = tags.isNotEmpty()
+        }
+
+        // 12dp radius; urgent rows use surface-high plus the 12% red tint overlay
+        private fun cardBackground(context: Context, isSelected: Boolean, urgent: Boolean): Drawable {
+            val base = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = Design.dp(context, 12).toFloat()
+                setColor(if (urgent) Design.surfaceHigh(context) else Design.surface(context))
+                setStroke(
+                    if (isSelected) selectedStrokeWidth(context) else Design.dp(context, 1),
+                    if (isSelected) Design.accentBright(context) else Design.border(context)
+                )
+            }
+            if (!urgent) {
+                return base
+            }
+            val overlay = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = Design.dp(context, 12).toFloat()
+                setColor(ContextCompat.getColor(context, R.color.exec_urgent_tint))
+            }
+            return LayerDrawable(arrayOf(base, overlay))
+        }
+
+        private fun nestedBoxBackground(context: Context): GradientDrawable =
+            GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = Design.dp(context, 12).toFloat()
+                setColor(Design.surfaceNested(context))
+                setStroke(Design.dp(context, 1), Design.border(context))
+            }
+
+        // Primary action: filled accent, 12dp radius, text in exec_on_accent_strong
+        private fun acknowledgePillBackground(context: Context): GradientDrawable =
+            GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = Design.dp(context, 12).toFloat()
+                setColor(Design.accent(context))
+            }
+
+        // 1.5dp stroke for the selected (action mode) state
+        private fun selectedStrokeWidth(context: Context): Int = TypedValue.applyDimension(
+            TypedValue.COMPLEX_UNIT_DIP,
+            1.5f,
+            context.resources.displayMetrics
+        ).toInt()
+
+        private fun bar(color: Int): GradientDrawable = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            setColor(color)
         }
 
         private fun maybeRenderAttachment(context: Context, notification: Notification, attachmentFileStat: FileInfo?) {
-            if (notification.attachment == null) {
+            val attachment = notification.attachment
+            if (attachment == null) {
                 attachmentImageView.visibility = View.GONE
                 attachmentBoxView.visibility = View.GONE
                 return
             }
-            val attachment = notification.attachment
             val image = attachment.contentUri != null && supportedImage(attachment.type) && previewableImage(attachmentFileStat)
             val bitmap = if (image) attachment.contentUri.readBitmapFromUriOrNull(context) else null
             maybeRenderAttachmentImage(context, bitmap, attachment)
             maybeRenderAttachmentBox(context, notification, attachment, attachmentFileStat, bitmap)
         }
 
-        private fun maybeRenderIcon(context: Context, notification: Notification, iconStat: FileInfo?) {
-            if (notification.icon == null || !previewableImage(iconStat)) {
-                iconView.visibility = View.GONE
+        private fun maybeRenderAttachmentImage(context: Context, bitmap: Bitmap?, attachment: Attachment) {
+            if (bitmap == null) {
+                attachmentImageView.visibility = View.GONE
                 return
             }
             try {
-                val icon = notification.icon
-                val bitmap = icon.contentUri?.readBitmapFromUri(context) ?: throw Exception("uri empty")
-                iconView.setImageBitmap(bitmap)
-                iconView.visibility = View.VISIBLE
-            } catch (_: Exception) {
-                iconView.visibility = View.GONE
-            }
-        }
-
-        private fun maybeRenderMenu(context: Context, notification: Notification, attachmentFileStat: FileInfo?) {
-            val menuButtonPopupMenu = maybeCreateMenuPopup(context, menuButton, notification, attachmentFileStat) // Heavy lifting not during on-click
-            if (menuButtonPopupMenu != null) {
-                menuButton.setOnClickListener { menuButtonPopupMenu.show() }
-                menuButton.visibility = View.VISIBLE
-            } else {
-                menuButton.visibility = View.GONE
-            }
-        }
-
-        private fun maybeRenderActions(context: Context, notification: Notification) {
-            if (!notification.actions.isNullOrEmpty()) {
-                actionsWrapperView.visibility = View.VISIBLE
-                val actionsCount = Math.min(notification.actions.size, 3) // per documentation, only 3 actions are available
-                for (i in 0 until actionsCount) {
-                    val action = notification.actions[i]
-                    val label = formatActionLabel(action)
-                    val actionButton = createCardButton(context, label) { runAction(context, notification, action) }
-                    addButtonToCard(actionButton)
+                Glide.with(context).load(attachment.contentUri).fitCenter().into(attachmentImageView)
+                attachmentImageView.setOnClickListener {
+                    StfalconImageViewer.Builder<Any?>(context, listOf(bitmap)) { imageView, _ ->
+                        Glide.with(context).load(attachment.contentUri).into(imageView)
+                    }
+                        .allowZooming(true)
+                        .withTransitionFrom(attachmentImageView)
+                        .withHiddenStatusBar(false)
+                        .show()
                 }
-            } else {
-                actionsWrapperView.visibility = View.GONE
+                attachmentImageView.visibility = View.VISIBLE
+            } catch (_: Exception) {
+                attachmentImageView.visibility = View.GONE
             }
-        }
-
-        private fun resetCardButtons() {
-            // clear any previously created dynamic buttons
-            actionsFlow.allViews.forEach { actionsFlow.removeView(it) }
-            actionsWrapperView.removeAllViews()
-            actionsWrapperView.addView(actionsFlow)
-        }
-
-        private fun addButtonToCard(button: View) {
-            actionsWrapperView.addView(button)
-            actionsFlow.addView(button)
-        }
-
-        private fun createCardButton(context: Context, label: String, onClick: () -> Boolean): View {
-            // See https://stackoverflow.com/a/41139179/1440785
-            val button = LayoutInflater.from(context).inflate(R.layout.button_action, null) as MaterialButton
-            button.id = View.generateViewId()
-            button.text = label
-            button.setOnClickListener { onClick() }
-            return button
         }
 
         private fun maybeRenderAttachmentBox(context: Context, notification: Notification, attachment: Attachment, attachmentFileStat: FileInfo?, bitmap: Bitmap?) {
@@ -383,26 +611,38 @@ class DetailAdapter(private val activity: Activity, private val lifecycleScope: 
             }
         }
 
-        private fun maybeRenderAttachmentImage(context: Context, bitmap: Bitmap?, attachment: Attachment) {
-            if (bitmap == null) {
-                attachmentImageView.visibility = View.GONE
+        private fun maybeRenderActions(context: Context, notification: Notification) {
+            serverActionsView.removeAllViews()
+            if (notification.actions.isNullOrEmpty()) {
+                serverActionsView.visibility = View.GONE
                 return
             }
-            try {
-                Glide.with(context).load(attachment.contentUri).fitCenter().into(attachmentImageView)
-                attachmentImageView.setOnClickListener {
-                    StfalconImageViewer.Builder<Any?>(context, listOf(bitmap)) { imageView, _ ->
-                        Glide.with(context).load(attachment.contentUri).into(imageView)
-                    }
-                        .allowZooming(true)
-                        .withTransitionFrom(attachmentImageView)
-                        .withHiddenStatusBar(false)
-                        .show()
-                }
-                attachmentImageView.visibility = View.VISIBLE
-            } catch (_: Exception) {
-                attachmentImageView.visibility = View.GONE
+            serverActionsView.visibility = View.VISIBLE
+            val actionsCount = minOf(notification.actions.size, 3) // per documentation, only 3 actions are available
+            for (i in 0 until actionsCount) {
+                val action = notification.actions[i]
+                val label = formatActionLabel(action)
+                val actionButton = createCardButton(context, label) { runAction(context, notification, action) }
+                serverActionsView.addView(actionButton)
             }
+        }
+
+        private fun createCardButton(context: Context, label: String, onClick: () -> Boolean): View {
+            // See https://stackoverflow.com/a/41139179/1440785
+            val button = LayoutInflater.from(context).inflate(R.layout.button_action, null) as MaterialButton
+            button.id = View.generateViewId()
+            button.text = label
+            button.setTextColor(Design.textPrimary(context))
+            button.textSize = 13f
+            // button_action has zero insets, so minHeight really renders at 48dp
+            button.minHeight = Design.dp(context, 48)
+            button.minWidth = Design.dp(context, 48)
+            button.backgroundTintList = ColorStateList.valueOf(Design.surfaceNested(context))
+            button.strokeColor = ColorStateList.valueOf(Design.border(context))
+            button.strokeWidth = Design.dp(context, 1)
+            button.cornerRadius = Design.dp(context, 12)
+            button.setOnClickListener { onClick() }
+            return button
         }
 
         private fun openFile(context: Context, attachment: Attachment): Boolean {
@@ -557,12 +797,22 @@ class DetailAdapter(private val activity: Activity, private val lifecycleScope: 
         }
     }
 
-    object TopicDiffCallback : DiffUtil.ItemCallback<Notification>() {
-        override fun areItemsTheSame(oldItem: Notification, newItem: Notification): Boolean {
-            return oldItem.id == newItem.id
+    object DetailItemDiffCallback : DiffUtil.ItemCallback<DetailItem>() {
+        override fun areItemsTheSame(oldItem: DetailItem, newItem: DetailItem): Boolean {
+            return when {
+                oldItem is DetailItem.DateSeparator && newItem is DetailItem.DateSeparator ->
+                    oldItem.label == newItem.label
+                oldItem is DetailItem.Card && newItem is DetailItem.Card ->
+                    oldItem.notification.id == newItem.notification.id
+                oldItem is DetailItem.Footer && newItem is DetailItem.Footer ->
+                    oldItem.label == newItem.label
+                oldItem is DetailItem.LoadMore && newItem is DetailItem.LoadMore ->
+                    oldItem.label == newItem.label
+                else -> false
+            }
         }
 
-        override fun areContentsTheSame(oldItem: Notification, newItem: Notification): Boolean {
+        override fun areContentsTheSame(oldItem: DetailItem, newItem: DetailItem): Boolean {
             return oldItem == newItem
         }
     }
@@ -571,5 +821,11 @@ class DetailAdapter(private val activity: Activity, private val lifecycleScope: 
         const val TAG = "NtfyDetailAdapter"
         const val REQUEST_CODE_WRITE_STORAGE_PERMISSION_FOR_DOWNLOAD = 9876
         const val IMAGE_PREVIEW_MAX_BYTES = 5 * 1024 * 1024 // Too large images crash the app with "Canvas: trying to draw too large(233280000bytes) bitmap."
+        private const val VIEW_TYPE_SEPARATOR = 0
+        private const val VIEW_TYPE_CARD = 1
+        private const val VIEW_TYPE_FOOTER = 2
+        private const val VIEW_TYPE_LOAD_MORE = 3
+        private const val MAX_TAG_PILLS = 4
+        private const val SNOOZE_MINUTES = 15
     }
 }

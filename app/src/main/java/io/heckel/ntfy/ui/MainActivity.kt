@@ -1,42 +1,47 @@
 package io.heckel.ntfy.ui
 
 import android.Manifest
-import android.animation.Animator
-import android.animation.AnimatorListenerAdapter
 import android.app.AlarmManager
-import android.app.AlertDialog
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.ColorStateList
 import android.net.ConnectivityManager
 import android.net.Network
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM
+import android.text.Editable
+import android.text.TextWatcher
 import android.text.method.LinkMovementMethod
+import android.view.LayoutInflater
 import android.view.Menu
 import android.view.MenuItem
 import android.view.View
+import android.view.ViewGroup
 import android.widget.Button
+import android.widget.EditText
+import android.widget.ImageView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
-import androidx.appcompat.view.ActionMode
+import androidx.appcompat.widget.PopupMenu
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
-import androidx.core.content.res.ResourcesCompat
 import androidx.core.text.HtmlCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.core.view.updatePadding
 import androidx.core.view.isVisible
+import androidx.core.widget.NestedScrollView
 import androidx.lifecycle.lifecycleScope
+import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import androidx.work.Constraints
@@ -45,11 +50,18 @@ import androidx.work.NetworkType
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import com.google.android.material.appbar.AppBarLayout
+import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
-import com.google.android.material.floatingactionbutton.FloatingActionButton
+import com.google.android.material.snackbar.Snackbar
+import androidx.constraintlayout.widget.ConstraintLayout
 import io.heckel.ntfy.BuildConfig
 import io.heckel.ntfy.R
 import io.heckel.ntfy.app.Application
+import io.heckel.ntfy.db.ALERT_MODE_USE_GLOBAL
+import io.heckel.ntfy.db.AUTO_CLEAR_USE_GLOBAL
+import io.heckel.ntfy.db.ConnectionDetails
+import io.heckel.ntfy.db.ConnectionState
+import io.heckel.ntfy.db.Notification
 import io.heckel.ntfy.db.Repository
 import io.heckel.ntfy.db.Subscription
 import io.heckel.ntfy.firebase.FirebaseMessenger
@@ -57,12 +69,16 @@ import io.heckel.ntfy.msg.ApiService
 import io.heckel.ntfy.msg.DownloadManager
 import io.heckel.ntfy.msg.DownloadType
 import io.heckel.ntfy.msg.NotificationDispatcher
+import io.heckel.ntfy.msg.NotificationService
 import io.heckel.ntfy.msg.Poller
 import io.heckel.ntfy.service.SubscriberService
 import io.heckel.ntfy.service.SubscriberServiceManager
 import io.heckel.ntfy.util.Log
+import io.heckel.ntfy.util.MessagePreview
+import io.heckel.ntfy.util.PRIORITY_HIGH
+import io.heckel.ntfy.util.PRIORITY_MAX
 import io.heckel.ntfy.util.SUBSCRIPTION_ICONS
-import io.heckel.ntfy.util.dangerButton
+import io.heckel.ntfy.util.decodeMessage
 import io.heckel.ntfy.util.displayName
 import io.heckel.ntfy.util.formatDateShort
 import io.heckel.ntfy.util.isDarkThemeOn
@@ -71,12 +87,14 @@ import io.heckel.ntfy.util.isNetworkAvailable
 import io.heckel.ntfy.util.maybeSplitTopicUrl
 import io.heckel.ntfy.util.randomSubscriptionId
 import io.heckel.ntfy.util.shortUrl
+import io.heckel.ntfy.util.splitTags
 import io.heckel.ntfy.util.topicShortUrl
 import io.heckel.ntfy.work.DeleteWorker
 import io.heckel.ntfy.work.PollWorker
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.Date
 import java.util.concurrent.TimeUnit
@@ -96,10 +114,53 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
 
     // UI elements
     private lateinit var menu: Menu
-    private lateinit var mainList: RecyclerView
     private lateinit var mainListContainer: SwipeRefreshLayout
-    private lateinit var adapter: MainAdapter
-    private lateinit var fab: FloatingActionButton
+    private lateinit var tabsList: RecyclerView
+    private lateinit var groupsList: RecyclerView
+    private lateinit var tabAdapter: HomeTabAdapter
+    private lateinit var feedAdapter: HomeFeedAdapter
+    private var cardPrefsSignature = 0
+    private lateinit var statusDot: View
+    private lateinit var statusLabel: TextView
+    private lateinit var statusBell: ImageView
+    private lateinit var searchInput: EditText
+    private lateinit var searchClear: View
+    private lateinit var pinnedCard: View
+    private lateinit var pinnedPriority: TextView
+    private lateinit var pinnedMeta: TextView
+    private lateinit var pinnedTimestamp: TextView
+    private lateinit var pinnedTitle: TextView
+    private lateinit var pinnedBody: TextView
+    private lateinit var pinnedUnreadDot: View
+    private lateinit var emptyView: View
+    private lateinit var emptyTitle: TextView
+    private lateinit var emptySubtitle: TextView
+    private lateinit var footer: View
+    private lateinit var fab: MaterialButton
+    private lateinit var bottomNav: View
+    private lateinit var navInbox: View
+    private lateinit var navUrgent: View
+    private lateinit var navBehavior: View
+    private lateinit var homeScroll: NestedScrollView
+    private lateinit var homeContent: View
+    private lateinit var overflowButton: View
+    private lateinit var fixedTabs: ViewGroup
+    private lateinit var fixedTabAll: View
+    private lateinit var fixedTabImportant: View
+    private lateinit var tabsFade: View
+    private lateinit var tabsChevron: View
+
+    // Inbox state
+    private var currentFilter: HomeFilter = HomeFilter.All
+    private var searchQuery: String = ""
+    private var pinnedNotification: Notification? = null
+    private var fabExpanded = true
+    private var connectionErrorVisible = false
+
+    /** Bottom navigation follows the destination, not the selected tab. */
+    private enum class NavDestination { INBOX, URGENT, BEHAVIOR }
+    private var navDestination = NavDestination.INBOX
+    private var lastHomeDestination = NavDestination.INBOX
 
     // Other stuff
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
@@ -107,34 +168,11 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
     private var dispatcher: NotificationDispatcher? = null // Context-dependent
     private var appBaseUrl: String? = null // Context-dependent
 
-    // Action mode stuff
-    private var actionMode: ActionMode? = null
-    private val actionModeCallback = object : ActionMode.Callback {
-        override fun onCreateActionMode(mode: ActionMode?, menu: Menu?): Boolean {
-            actionMode = mode
-            if (mode != null) {
-                mode.menuInflater.inflate(R.menu.menu_main_action_mode, menu)
-                mode.title = "1" // One item selected
-            }
-            return true
-        }
-
-        override fun onPrepareActionMode(mode: ActionMode?, menu: Menu?) = false
-
-        override fun onActionItemClicked(mode: ActionMode?, item: MenuItem): Boolean {
-            return when (item.itemId) {
-                R.id.main_action_mode_delete -> {
-                    onMultiDeleteClick()
-                    true
-                }
-                else -> false
-            }
-        }
-
-        override fun onDestroyActionMode(mode: ActionMode?) {
-            endActionModeAndRedraw()
-        }
-    }
+    // Latest data, used to render the feed and the channel rows (which need both subscriptions
+    // and notifications)
+    private var subscriptions: List<Subscription> = emptyList()
+    private var activeNotifications: List<Notification> = emptyList()
+    private var connectionDetails: Map<String, ConnectionDetails> = emptyMap()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -162,68 +200,188 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
         toolbar.setNavigationIconTint(toolbarTextColor)
         toolbar.overflowIcon?.setTint(toolbarTextColor)
         setSupportActionBar(toolbar)
-        title = getString(R.string.main_action_bar_title)
+        title = "" // The header of the page carries the "ntfy" title
         
         // Set system status bar appearance
         WindowInsetsControllerCompat(window, window.decorView).isAppearanceLightStatusBars =
             Colors.shouldUseLightStatusBar(dynamicColors, darkMode)
 
-        // Floating action button ("+")
+        // The toolbar row is not shown on Home; its menu is reached through the header overflow.
+        // The page therefore has to consume the status bar inset itself.
+        val homeRoot = findViewById<View>(R.id.home_root)
+        ViewCompat.setOnApplyWindowInsetsListener(homeRoot) { v, insets ->
+            val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            v.updatePadding(top = systemBars.top)
+            insets
+        }
+
+        // Header: logo tile, status pill (connection + notification status), SOS and overflow
+        findViewById<View>(R.id.home_logo).background = HomeShapes.rounded(
+            this,
+            12,
+            ContextCompat.getColor(this, R.color.exec_accent_tint)
+        )
+        findViewById<View>(R.id.home_status_pill).apply {
+            background = HomeShapes.statusPillBackground(this@MainActivity)
+            setOnClickListener {
+                onNotificationSettingsClick(enable = repository.getGlobalMutedUntil() != 0L)
+            }
+        }
+        statusDot = findViewById(R.id.home_status_dot)
+        statusDot.background = HomeShapes.dot()
+        statusLabel = findViewById(R.id.home_status_label)
+        statusBell = findViewById(R.id.home_status_bell)
+        findViewById<View>(R.id.home_sos).apply {
+            background = HomeShapes.tonalDangerBackground(this@MainActivity)
+            setOnClickListener { openUrgentPreview() }
+        }
+        overflowButton = findViewById(R.id.home_overflow)
+        overflowButton.setOnClickListener { showHomeOverflowMenu(it) }
+
+        // Search field
+        searchInput = findViewById(R.id.home_search_input)
+        (searchInput.parent as View).background = HomeShapes.searchFieldBackground(this)
+        searchClear = findViewById(R.id.home_search_clear)
+        searchInput.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+            override fun afterTextChanged(s: Editable?) {
+                searchQuery = s?.toString()?.trim().orEmpty()
+                searchClear.isVisible = searchQuery.isNotEmpty()
+                renderActiveFeed()
+            }
+        })
+        searchClear.setOnClickListener {
+            searchInput.setText("")
+            searchQuery = ""
+            searchClear.isVisible = false
+            renderActiveFeed()
+        }
+
+        // Channel tabs: "All" and "Important" are pinned, only the channel tabs scroll
+        tabsList = findViewById(R.id.home_tabs_list)
+        tabsList.layoutManager = LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
+        tabsList.isNestedScrollingEnabled = false
+        tabAdapter = HomeTabAdapter { tab -> onTabClick(tab) }
+        tabsList.adapter = tabAdapter
+        fixedTabs = findViewById(R.id.home_tabs_fixed)
+        fixedTabAll = LayoutInflater.from(this).inflate(R.layout.item_home_tab, fixedTabs, false)
+        fixedTabImportant = LayoutInflater.from(this).inflate(R.layout.item_home_tab, fixedTabs, false)
+        fixedTabs.addView(fixedTabAll)
+        fixedTabs.addView(fixedTabImportant)
+        tabsFade = findViewById(R.id.home_tabs_fade)
+        tabsChevron = findViewById(R.id.home_tabs_chevron)
+
+        // Pinned urgent card
+        pinnedCard = findViewById(R.id.home_pinned_card)
+        pinnedCard.background = HomeShapes.pinnedCardBackground(this)
+        pinnedCard.foreground = HomeShapes.ripple(this, 12)
+        findViewById<View>(R.id.home_pinned_icon_background).apply {
+            background = HomeShapes.dot()
+            backgroundTintList = ColorStateList.valueOf(Design.surfaceHighest(this@MainActivity))
+        }
+        pinnedUnreadDot = findViewById(R.id.home_pinned_dot)
+        pinnedUnreadDot.background = HomeShapes.dot()
+        pinnedPriority = findViewById(R.id.home_pinned_priority)
+        pinnedMeta = findViewById(R.id.home_pinned_meta)
+        pinnedTimestamp = findViewById(R.id.home_pinned_timestamp)
+        pinnedTitle = findViewById(R.id.home_pinned_title)
+        pinnedBody = findViewById(R.id.home_pinned_body)
+        pinnedCard.setOnClickListener {
+            pinnedNotification?.let { notification -> MessageReaderSheet.show(supportFragmentManager, notification.id) }
+        }
+        findViewById<View>(R.id.home_pinned_acknowledge).setOnClickListener {
+            pinnedNotification?.let { notification -> onAcknowledgeClick(notification) }
+        }
+        findViewById<View>(R.id.home_pinned_takeover).setOnClickListener {
+            pinnedNotification?.let { notification -> openTakeover(notification) }
+        }
+
+        // Grouped list
+        groupsList = findViewById(R.id.home_groups_list)
+        groupsList.layoutManager = LinearLayoutManager(this)
+        groupsList.isNestedScrollingEnabled = false
+        feedAdapter = HomeFeedAdapter(
+            { notification -> MessageReaderSheet.show(supportFragmentManager, notification.id) },
+            { notification -> openChannelScreen(notification.subscriptionId) }
+        )
+        groupsList.adapter = feedAdapter
+
+        // Empty state and end-of-list line
+        emptyView = findViewById(R.id.home_empty)
+        emptyTitle = findViewById(R.id.home_empty_title)
+        emptySubtitle = findViewById(R.id.home_empty_subtitle)
+        footer = findViewById(R.id.home_footer)
+
+        // Extended FAB ("Subscribe")
         fab = findViewById(R.id.fab)
         fab.setOnClickListener {
             onSubscribeButtonClick()
         }
-        
-        // Add bottom padding to FAB to account for navigation bar
-        ViewCompat.setOnApplyWindowInsetsListener(fab) { view, insets ->
+        setFabExpanded(true)
+        fab.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            applyHomeInsets()
+        }
+
+        // The last row has to stay readable and tappable above the bottom nav and the FAB
+        homeScroll = findViewById(R.id.home_scroll)
+        homeContent = findViewById(R.id.home_content)
+        homeScroll.setOnScrollChangeListener { _, _, scrollY, _, _ ->
+            setFabExpanded(scrollY <= Design.dp(this, 8))
+        }
+
+        // Bottom navigation
+        bottomNav = findViewById(R.id.home_bottom_nav)
+        ViewCompat.setOnApplyWindowInsetsListener(bottomNav) { v, insets ->
             val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            val layoutParams = view.layoutParams as androidx.constraintlayout.widget.ConstraintLayout.LayoutParams
-            layoutParams.bottomMargin = systemBars.bottom
-            view.layoutParams = layoutParams
+            v.updatePadding(bottom = systemBars.bottom)
             insets
         }
+        bottomNav.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            applyHomeInsets()
+        }
+        applyHomeInsets()
+        navInbox = findViewById(R.id.home_nav_inbox)
+        navUrgent = findViewById(R.id.home_nav_urgent)
+        navBehavior = findViewById(R.id.home_nav_behavior)
+        navInbox.setOnClickListener {
+            navDestination = NavDestination.INBOX
+            lastHomeDestination = NavDestination.INBOX
+            selectFilter(HomeFilter.All)
+        }
+        navUrgent.setOnClickListener {
+            navDestination = NavDestination.URGENT
+            lastHomeDestination = NavDestination.URGENT
+            selectFilter(HomeFilter.Important)
+        }
+        navBehavior.setOnClickListener {
+            navDestination = NavDestination.BEHAVIOR
+            updateBottomNav()
+            startActivity(Intent(this, BehaviorSettingsActivity::class.java))
+        }
+        updateBottomNav()
 
         // Swipe to refresh
         mainListContainer = findViewById(R.id.main_subscriptions_list_container)
         mainListContainer.setOnRefreshListener { refreshAllSubscriptions() }
         mainListContainer.setColorSchemeColors(Colors.swipeToRefreshColor(this))
 
-        // Update main list based on viewModel (& its datasource/livedata)
+        // Update Home sections based on viewModel (& its datasource/livedata)
         val noEntries: View = findViewById(R.id.main_no_subscriptions)
-        val onSubscriptionClick = { s: Subscription -> onSubscriptionItemClick(s) }
-        val onSubscriptionLongClick = { s: Subscription -> onSubscriptionItemLongClick(s) }
-
-        mainList = findViewById(R.id.main_subscriptions_list)
-        adapter = MainAdapter(
-            repository,
-            onSubscriptionClick,
-            onSubscriptionLongClick,
-            ResourcesCompat.getDrawable(resources, R.drawable.ic_circle, theme)!!.apply {
-                setTint(Colors.primary(this@MainActivity))
-            },
-            Colors.onPrimary(this)
-        )
-        mainList.adapter = adapter
-        
-        // Apply window insets to ensure content is not covered by navigation bar
-        mainList.clipToPadding = false
-        ViewCompat.setOnApplyWindowInsetsListener(mainList) { v, insets ->
-            val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            v.updatePadding(bottom = systemBars.bottom)
-            insets
-        }
 
         viewModel.list().observe(this) {
             it?.let { subscriptions ->
-                // Update main list
-                adapter.submitList(subscriptions as MutableList<Subscription>)
-                if (it.isEmpty()) {
+                this.subscriptions = subscriptions
+                renderTabs()
+                if (subscriptions.isEmpty()) {
                     mainListContainer.visibility = View.GONE
                     noEntries.visibility = View.VISIBLE
                 } else {
                     mainListContainer.visibility = View.VISIBLE
                     noEntries.visibility = View.GONE
                 }
+                renderActiveFeed()
+                updateStatusChip()
 
                 // Add scrub terms to log (in case it gets exported)
                 subscriptions.forEach { s ->
@@ -236,6 +394,11 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
                 showHideWebSocketBanner(subscriptions)
                 showHideWebSocketReconnectBanner()
             }
+        }
+
+        repository.getActiveFeedLiveData().observe(this) { notifications ->
+            activeNotifications = notifications ?: emptyList()
+            renderActiveFeed()
         }
 
         // Add scrub terms to log (in case it gets exported) // FIXME this should be in Log.getFormatted
@@ -264,7 +427,9 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
 
         // Observe connection details and update menu item visibility
         repository.getConnectionDetailsLiveData().observe(this) { details ->
-            showHideConnectionErrorMenuItem(details)
+            connectionDetails = details ?: emptyMap()
+            showHideConnectionErrorMenuItem(connectionDetails)
+            updateStatusChip()
         }
 
         // Battery banner
@@ -322,11 +487,7 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
             wsBanner.visibility = View.GONE
 
             // Maybe show WebSocketReconnectBanner
-            viewModel.list().observe(this) {
-                it?.let { subscriptions ->
-                    showHideWebSocketReconnectBanner()
-                }
-            }
+            showHideWebSocketReconnectBanner()
         }
 
         // WebSocket Reconnect banner
@@ -399,10 +560,28 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
 
     override fun onResume() {
         super.onResume()
+        // Coming back from the Behavior screen restores the previous Home destination
+        if (navDestination == NavDestination.BEHAVIOR) {
+            navDestination = lastHomeDestination
+        }
+        updateBottomNav()
         showHideNotificationMenuItems()
-        showHideConnectionErrorMenuItem(repository.getConnectionDetails())
+        connectionDetails = repository.getConnectionDetails()
+        showHideConnectionErrorMenuItem(connectionDetails)
         showHideNoNetworkBanner()
-        redrawList()
+        renderActiveFeed() // Density/quick action preferences may have changed in settings
+        updateStatusChip()
+        // Rebind the cards when density, quick action or time format preferences changed in settings
+        val signature = listOf(repository.getCardDensity(), repository.getCardQuickActions(), repository.getTimeFormat()).hashCode()
+        if (signature != cardPrefsSignature) {
+            cardPrefsSignature = signature
+            if (this::feedAdapter.isInitialized) {
+                feedAdapter.notifyDataSetChanged()
+            }
+            if (this::tabAdapter.isInitialized) {
+                tabAdapter.notifyDataSetChanged()
+            }
+        }
     }
 
     private fun showHideBatteryBanner(subscriptions: List<Subscription>) {
@@ -536,6 +715,8 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
         
         showHideNotificationMenuItems()
         showHideConnectionErrorMenuItem(repository.getConnectionDetails())
+        updateStatusChip()
+
         checkSubscriptionsMuted() // This is done here, because then we know that we've initialized the menu
         return true
     }
@@ -553,37 +734,32 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
             }
 
             // Check subscriptions
-            var rerenderList = false
             repository.getSubscriptions().forEach { subscription ->
                 val mutedUntilExpired = subscription.mutedUntil > 1L && System.currentTimeMillis()/1000 > subscription.mutedUntil
                 if (mutedUntilExpired) {
                     Log.d(TAG, "Subscription ${subscription.id}: Muted until timestamp expired, updating subscription")
                     val newSubscription = subscription.copy(mutedUntil = 0L)
                     repository.updateSubscription(newSubscription)
-                    rerenderList = true
-                }
-            }
-            if (rerenderList) {
-                mainList.post {
-                    redrawList()
                 }
             }
         }
     }
 
     private fun showHideNotificationMenuItems() {
-        if (!this::menu.isInitialized) {
-            return
-        }
         val mutedUntilSeconds = repository.getGlobalMutedUntil()
         runOnUiThread {
+            updateBellButton(mutedUntilSeconds)
+
+            if (!this::menu.isInitialized) {
+                return@runOnUiThread
+            }
             // Show/hide menu items based on build config
             val rateAppItem = menu.findItem(R.id.main_menu_rate)
             val docsItem = menu.findItem(R.id.main_menu_docs)
             val reportBugItem = menu.findItem(R.id.main_menu_report_bug)
-            rateAppItem.isVisible = BuildConfig.RATE_APP_AVAILABLE
-            docsItem.isVisible = BuildConfig.PAYMENT_LINKS_AVAILABLE // Google Payments Policy, see https://github.com/binwiederhier/ntfy/issues/1463
-            reportBugItem.isVisible = BuildConfig.PAYMENT_LINKS_AVAILABLE // Google Payments Policy, see https://github.com/binwiederhier/ntfy/issues/1463
+            rateAppItem?.isVisible = BuildConfig.RATE_APP_AVAILABLE
+            docsItem?.isVisible = BuildConfig.PAYMENT_LINKS_AVAILABLE // Google Payments Policy, see https://github.com/binwiederhier/ntfy/issues/1463
+            reportBugItem?.isVisible = BuildConfig.PAYMENT_LINKS_AVAILABLE // Google Payments Policy, see https://github.com/binwiederhier/ntfy/issues/1463
 
             // Pause notification icons
             val notificationsEnabledItem = menu.findItem(R.id.main_menu_notifications_enabled)
@@ -599,13 +775,31 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
         }
     }
 
+    /** Notification status lives on the connection pill, not in a second bell icon. */
+    private fun updateBellButton(mutedUntilSeconds: Long) {
+        if (!this::statusBell.isInitialized) {
+            return
+        }
+        statusBell.setImageResource(
+            when {
+                mutedUntilSeconds == 0L -> R.drawable.ic_notifications_white_24dp
+                mutedUntilSeconds == 1L -> R.drawable.ic_notifications_off_white_outline_24dp
+                else -> R.drawable.ic_notifications_off_time_white_outline_24dp
+            }
+        )
+        statusBell.imageTintList = ColorStateList.valueOf(
+            if (mutedUntilSeconds == 0L) Design.textSecondary(this) else Design.warning(this)
+        )
+    }
+
     private fun showHideConnectionErrorMenuItem(details: Map<String, io.heckel.ntfy.db.ConnectionDetails>) {
+        val hasErrors = details.values.any { it.hasError() }
+        connectionErrorVisible = hasErrors
         if (!this::menu.isInitialized) {
             return
         }
         runOnUiThread {
             val connectionErrorItem = menu.findItem(R.id.main_menu_connection_error)
-            val hasErrors = details.values.any { it.hasError() }
             connectionErrorItem?.isVisible = hasErrors
         }
     }
@@ -628,6 +822,10 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
                 onConnectionErrorClick()
                 true
             }
+            R.id.main_menu_behavior -> {
+                startActivity(Intent(this, BehaviorSettingsActivity::class.java))
+                true
+            }
             R.id.main_menu_settings -> {
                 startActivity(Intent(this, SettingsActivity::class.java))
                 true
@@ -648,6 +846,10 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
                         Intent(Intent.ACTION_VIEW, "https://play.google.com/store/apps/details?id=$packageName".toUri())
                     )
                 }
+                true
+            }
+            R.id.main_menu_clear_all -> {
+                onClearAllClick()
                 true
             }
             R.id.main_menu_docs -> {
@@ -681,7 +883,6 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
         repository.setGlobalMutedUntil(mutedUntilTimestamp)
         showHideNotificationMenuItems()
         runOnUiThread {
-            redrawList() // Update the "muted until" icons
             when (mutedUntilTimestamp) {
                 0L -> Toast.makeText(this@MainActivity, getString(R.string.notification_dialog_enabled_toast_message), Toast.LENGTH_LONG).show()
                 1L -> Toast.makeText(this@MainActivity, getString(R.string.notification_dialog_muted_forever_toast_message), Toast.LENGTH_LONG).show()
@@ -717,6 +918,9 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
             upAppId = null,
             upConnectorToken = null,
             displayName = null,
+            accentColor = null,
+            autoClearOverride = AUTO_CLEAR_USE_GLOBAL,
+            alertModeOverride = ALERT_MODE_USE_GLOBAL,
             totalCount = 0,
             newCount = 0,
             lastActive = Date().time/1000
@@ -748,18 +952,386 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
     }
 
     private fun onSubscriptionItemClick(subscription: Subscription) {
-        if (actionMode != null) {
-            handleActionModeClick(subscription)
-        } else if (subscription.upAppId != null) { // UnifiedPush
+        if (subscription.upAppId != null) { // UnifiedPush
             startDetailSettingsView(subscription)
         } else {
             startDetailView(subscription)
         }
     }
 
-    private fun onSubscriptionItemLongClick(subscription: Subscription) {
-        if (actionMode == null) {
-            beginActionMode(subscription)
+    private fun openChannelScreen(subscriptionId: Long) {
+        val subscription = subscriptions.firstOrNull { it.id == subscriptionId } ?: return
+        startDetailView(subscription)
+    }
+
+    private fun openTakeover(notification: Notification) {
+        startActivity(
+            Intent(this, FullScreenAlertActivity::class.java)
+                .putExtra(NotificationService.EXTRA_NOTIFICATION_ID, notification.id)
+        )
+    }
+
+    private fun openUrgentPreview() {
+        startActivity(Intent(this, FullScreenAlertActivity::class.java).putExtra(EXTRA_TEST, true))
+    }
+
+    private fun selectFilter(filter: HomeFilter) {
+        currentFilter = filter
+        renderActiveFeed(scrollSelectedTabIntoView = true)
+        updateBottomNav()
+    }
+
+    /**
+     * A tab in the strip only changes the filter. The destination stays put, except that leaving
+     * the Important filter while on the Urgent destination falls back to the inbox.
+     */
+    private fun onTabClick(tab: HomeTab) {
+        if (navDestination == NavDestination.URGENT && tab.filter !is HomeFilter.Important) {
+            navDestination = NavDestination.INBOX
+            lastHomeDestination = NavDestination.INBOX
+        }
+        selectFilter(tab.filter)
+    }
+
+    private fun updateBottomNav() {
+        if (!this::navInbox.isInitialized) {
+            return
+        }
+        applyNavItem(
+            R.id.home_nav_inbox_pill, R.id.home_nav_inbox_icon, R.id.home_nav_inbox_label,
+            navDestination == NavDestination.INBOX
+        )
+        applyNavItem(
+            R.id.home_nav_urgent_pill, R.id.home_nav_urgent_icon, R.id.home_nav_urgent_label,
+            navDestination == NavDestination.URGENT
+        )
+        applyNavItem(
+            R.id.home_nav_behavior_pill, R.id.home_nav_behavior_icon, R.id.home_nav_behavior_label,
+            navDestination == NavDestination.BEHAVIOR
+        )
+    }
+
+    private fun applyNavItem(pillId: Int, iconId: Int, labelId: Int, active: Boolean) {
+        val color = if (active) Design.accentBright(this) else Design.textSecondary(this)
+        findViewById<View>(pillId).background = if (active) HomeShapes.navPillBackground(this) else null
+        findViewById<ImageView>(iconId).imageTintList = ColorStateList.valueOf(color)
+        findViewById<TextView>(labelId).setTextColor(color)
+    }
+
+    private fun renderTabs(scrollSelectedIntoView: Boolean = false) {
+        if (!this::tabAdapter.isInitialized) {
+            return
+        }
+        // Snoozed notifications are hidden until they come back
+        val now = System.currentTimeMillis() / 1000
+        val active = activeNotifications.filter { it.snoozedUntil <= now }
+        // The pinned card is excluded from every tab count, so a tab count always equals the
+        // number of rows the list shows (see the day-group counts).
+        val counted = active.filter { it.id != pinnedNotification?.id }
+        val countsBySubscription = counted.groupingBy { it.subscriptionId }.eachCount()
+
+        // Pinned, non-scrolling leading tabs
+        HomeTabBinder.bind(
+            fixedTabAll,
+            HomeTab(
+                HomeFilter.All,
+                getString(R.string.home_tab_all),
+                counted.size,
+                important = false,
+                selected = currentFilter is HomeFilter.All
+            ),
+            ::onTabClick
+        )
+        HomeTabBinder.bind(
+            fixedTabImportant,
+            HomeTab(
+                HomeFilter.Important,
+                getString(R.string.home_tab_important),
+                counted.count { it.priority >= PRIORITY_HIGH },
+                important = true,
+                selected = currentFilter is HomeFilter.Important
+            ),
+            ::onTabClick
+        )
+
+        // Scrolling channel tabs
+        val channelTabs = subscriptions.map { subscription ->
+            HomeTab(
+                HomeFilter.Channel(subscription.id),
+                displayName(appBaseUrl, subscription),
+                countsBySubscription[subscription.id] ?: 0,
+                important = false,
+                selected = currentFilter == HomeFilter.Channel(subscription.id)
+            )
+        }
+        if (scrollSelectedIntoView) {
+            tabAdapter.submitList(channelTabs) { scrollSelectedTabIntoView(channelTabs) }
+        } else {
+            tabAdapter.submitList(channelTabs)
+        }
+
+        // The fade and the chevron only make sense when there is something to scroll to
+        val hasChannels = channelTabs.isNotEmpty()
+        tabsFade.isVisible = hasChannels
+        tabsChevron.isVisible = hasChannels
+    }
+
+    /**
+     * The selected tab has to be fully readable: it is scrolled to the start edge of the strip, so
+     * its label is never clipped by the trailing fade and never touches the screen edge.
+     */
+    private fun scrollSelectedTabIntoView(tabs: List<HomeTab>) {
+        val index = tabs.indexOfFirst { it.selected }
+        if (index < 0) {
+            return
+        }
+        tabsList.post {
+            (tabsList.layoutManager as? LinearLayoutManager)?.scrollToPositionWithOffset(
+                index,
+                0
+            )
+        }
+    }
+
+    private fun renderActiveFeed(scrollSelectedTabIntoView: Boolean = false) {
+        if (!this::feedAdapter.isInitialized) {
+            return
+        }
+        val namesById = subscriptions.associate { it.id to displayName(appBaseUrl, it) }
+        // Snoozed notifications are hidden until they come back
+        val now = System.currentTimeMillis() / 1000
+        val query = searchQuery
+        val filtered = activeNotifications
+            .filter { it.snoozedUntil <= now }
+            .filter { matchesFilter(it) }
+            .filter { matchesQuery(it, namesById[it.subscriptionId].orEmpty(), query) }
+            .sortedByDescending { it.timestamp }
+
+        val pinned = filtered.firstOrNull { it.priority >= PRIORITY_MAX }
+        pinnedNotification = pinned
+        pinnedCard.isVisible = pinned != null
+        if (pinned != null) {
+            bindPinnedCard(pinned, namesById[pinned.subscriptionId].orEmpty())
+        }
+
+        val remaining = if (pinned != null) filtered.filter { it.id != pinned.id } else filtered
+        val groups = mutableListOf<HomeGroup>()
+        var currentLabel: String? = null
+        var currentItems = mutableListOf<HomeFeedItem>()
+        remaining.forEach { notification ->
+            val label = Design.dayLabel(this, notification.timestamp)
+            if (label != currentLabel) {
+                if (currentLabel != null) {
+                    groups.add(HomeGroup(currentLabel!!, currentItems))
+                }
+                currentLabel = label
+                currentItems = mutableListOf()
+            }
+            currentItems.add(HomeFeedItem(notification, namesById[notification.subscriptionId].orEmpty()))
+        }
+        if (currentLabel != null) {
+            groups.add(HomeGroup(currentLabel!!, currentItems))
+        }
+        feedAdapter.submitList(groups)
+
+        val isEmpty = groups.isEmpty() && pinned == null
+        groupsList.isVisible = !isEmpty
+        emptyView.isVisible = isEmpty
+        footer.isVisible = !isEmpty
+        if (isEmpty) {
+            // Three distinct empty states: search, channel tab, empty inbox
+            val (titleRes, subtitleRes) = when {
+                query.isNotEmpty() -> R.string.home_empty_search_title to R.string.home_empty_search_subtitle
+                currentFilter is HomeFilter.Channel ->
+                    R.string.home_empty_channel_title to R.string.home_empty_channel_subtitle
+                else -> R.string.home_empty_title to R.string.home_empty_subtitle
+            }
+            emptyTitle.setText(titleRes)
+            emptySubtitle.setText(subtitleRes)
+            emptySubtitle.isVisible = true
+        }
+
+        renderTabs(scrollSelectedTabIntoView)
+    }
+
+    private fun bindPinnedCard(notification: Notification, channelName: String) {
+        val priority = notification.priority
+        val roleColor = Design.priorityColor(this, priority)
+        ChannelBadgeKit.bindPriorityBadge(pinnedPriority, priority)
+        pinnedPriority.setTextColor(roleColor)
+        // One casing rule for the channel name everywhere: lowercase, ellipsised
+        pinnedMeta.text = HomeShapes.noBreakSlashes(channelName.lowercase())
+        pinnedTimestamp.text = Design.formatTimestamp(this, notification.timestamp)
+        // Same unread rule as every row: 12dp dot on the avatar's top-end corner
+        val isUnread = !notification.isRead
+        pinnedUnreadDot.isVisible = isUnread
+        if (isUnread) {
+            pinnedUnreadDot.backgroundTintList =
+                ColorStateList.valueOf(Design.accentBright(this))
+        }
+        // Previews must never leak markdown markers
+        val decoded = decodeMessage(notification)
+        val cardTitle = MessagePreview.titleFor(notification.title, decoded, channelName)
+        pinnedTitle.isVisible = cardTitle != null
+        pinnedTitle.text = cardTitle?.let { HomeShapes.noBreakSlashes(it) }.orEmpty()
+        val preview = MessagePreview.bodyFor(notification.title, decoded, channelName)
+        pinnedBody.isVisible = preview.isNotEmpty()
+        pinnedBody.text = HomeShapes.noBreakSlashes(preview)
+    }
+
+    private fun matchesFilter(notification: Notification): Boolean = when (val filter = currentFilter) {
+        is HomeFilter.All -> true
+        is HomeFilter.Important -> notification.priority >= PRIORITY_HIGH
+        is HomeFilter.Channel -> notification.subscriptionId == filter.subscriptionId
+    }
+
+    private fun matchesQuery(notification: Notification, channelName: String, query: String): Boolean {
+        if (query.isEmpty()) {
+            return true
+        }
+        if (query.startsWith("#")) {
+            val needle = query.substring(1).trim().lowercase()
+            return needle.isEmpty() || channelName.lowercase().contains(needle)
+        }
+        val needle = query.lowercase()
+        return notification.title.lowercase().contains(needle)
+            || decodeMessage(notification).lowercase().contains(needle)
+            || splitTags(notification.tags).any { it.lowercase().contains(needle) }
+    }
+
+    private fun updateStatusChip() {
+        if (!this::statusDot.isInitialized) {
+            return
+        }
+        val instantBaseUrls = subscriptions.filter { it.instant }.map { it.baseUrl }.distinct()
+        val (labelRes, colorRes) = when {
+            instantBaseUrls.isEmpty() -> R.string.home_status_polling to R.color.exec_text_metadata
+            instantBaseUrls.any { connectionDetails[it]?.hasError() == true } -> R.string.home_status_offline to R.color.exec_priority_urgent
+            instantBaseUrls.all { connectionDetails[it]?.state == ConnectionState.CONNECTED } -> R.string.home_status_live to R.color.exec_accent_bright
+            else -> R.string.home_status_connecting to R.color.exec_warning
+        }
+        statusLabel.setText(labelRes)
+        statusDot.backgroundTintList = ColorStateList.valueOf(ContextCompat.getColor(this, colorRes))
+    }
+
+    private fun onAcknowledgeClick(notification: Notification) {
+        lifecycleScope.launch(Dispatchers.IO) {
+            InboxActions.acknowledge(applicationContext, repository, notification)
+            withContext(Dispatchers.Main) {
+                showUndoSnackbar(getString(R.string.home_acknowledged_snackbar)) {
+                    lifecycleScope.launch(Dispatchers.IO) {
+                        repository.restoreNotificationToActive(notification.id)
+                    }
+                }
+            }
+        }
+    }
+
+    private fun onAcknowledgeAllClick(restoreIds: List<String>) {
+        lifecycleScope.launch(Dispatchers.IO) {
+            InboxActions.acknowledgeAll(applicationContext, repository, null)
+            withContext(Dispatchers.Main) {
+                showUndoSnackbar(getString(R.string.home_cleared_snackbar)) {
+                    lifecycleScope.launch(Dispatchers.IO) {
+                        restoreIds.forEach { repository.restoreNotificationToActive(it) }
+                    }
+                }
+            }
+        }
+    }
+
+    /** 5s snackbar with an undo action, anchored above the bottom navigation. */
+    private fun showUndoSnackbar(message: String, onUndo: () -> Unit) {
+        if (isFinishing || isDestroyed) {
+            return
+        }
+        val snackbar = Snackbar.make(findViewById(R.id.home_root), message, Snackbar.LENGTH_LONG)
+        snackbar.duration = UNDO_SNACKBAR_MILLIS
+        snackbar.setAnchorView(bottomNav)
+        snackbar.setAction(R.string.home_undo) { onUndo() }
+        snackbar.show()
+    }
+
+    /** Overflow menu of the Home header: the same items as the (hidden) toolbar menu. */
+    private fun showHomeOverflowMenu(anchor: View) {
+        val popup = PopupMenu(this, anchor)
+        popup.menuInflater.inflate(R.menu.menu_main_action_bar, popup.menu)
+        val popupMenu = popup.menu
+        // The header bell button carries the notification status instead of these three items
+        popupMenu.removeItem(R.id.main_menu_notifications_enabled)
+        popupMenu.removeItem(R.id.main_menu_notifications_disabled_until)
+        popupMenu.removeItem(R.id.main_menu_notifications_disabled_forever)
+        popupMenu.findItem(R.id.main_menu_connection_error)?.isVisible = connectionErrorVisible
+        popupMenu.findItem(R.id.main_menu_rate)?.isVisible = BuildConfig.RATE_APP_AVAILABLE
+        popupMenu.findItem(R.id.main_menu_docs)?.isVisible = BuildConfig.PAYMENT_LINKS_AVAILABLE
+        popupMenu.findItem(R.id.main_menu_report_bug)?.isVisible = BuildConfig.PAYMENT_LINKS_AVAILABLE
+        popup.setOnMenuItemClickListener { item -> onOptionsItemSelected(item) }
+        popup.show()
+    }
+
+    private fun onClearAllClick() {
+        val now = System.currentTimeMillis() / 1000
+        val restoreIds = activeNotifications
+            .filter { it.snoozedUntil <= now }
+            .map { it.id }
+        if (restoreIds.isEmpty()) {
+            return
+        }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.home_clear_all_confirm_title)
+            .setMessage(
+                resources.getQuantityString(
+                    R.plurals.home_clear_all_confirm_message,
+                    restoreIds.size,
+                    restoreIds.size
+                )
+            )
+            .setNegativeButton(R.string.home_clear_all_confirm_cancel, null)
+            .setPositiveButton(R.string.home_clear_all_confirm_ok) { _, _ -> onAcknowledgeAllClick(restoreIds) }
+            .show()
+    }
+
+    /**
+     * Keeps the FAB 16dp above the bottom navigation and gives the scrolling content enough bottom
+     * padding that the last row always scrolls clear of the FAB.
+     */
+    private fun applyHomeInsets() {
+        if (!this::fab.isInitialized || !this::homeContent.isInitialized) {
+            return
+        }
+        val navHeight = bottomNav.height
+        if (navHeight <= 0) {
+            return
+        }
+        val fabHeight = if (fab.height > 0) fab.height else Design.dp(this, FAB_HEIGHT_DP)
+        val clearance = Design.dp(this, FAB_CLEARANCE_DP)
+        (fab.layoutParams as? ConstraintLayout.LayoutParams)?.let { params ->
+            val margin = navHeight + clearance
+            if (params.bottomMargin != margin) {
+                params.bottomMargin = margin
+                fab.layoutParams = params
+            }
+        }
+        homeContent.updatePadding(
+            bottom = navHeight + fabHeight + clearance + Design.dp(this, CONTENT_CLEARANCE_DP)
+        )
+    }
+
+    /** Extended FAB at the top of the list, 56dp icon-only FAB once the list scrolls down. */
+    private fun setFabExpanded(expanded: Boolean) {
+        if (fabExpanded == expanded) {
+            return
+        }
+        fabExpanded = expanded
+        if (expanded) {
+            fab.text = getString(R.string.home_fab_subscribe)
+            fab.iconPadding = Design.dp(this, 8)
+            fab.setPadding(Design.dp(this, 20), 0, Design.dp(this, 20), 0)
+        } else {
+            fab.text = ""
+            fab.iconPadding = 0
+            val side = (Design.dp(this, FAB_HEIGHT_DP) - Design.dp(this, FAB_ICON_DP)) / 2
+            fab.setPadding(side, 0, side, 0)
         }
     }
 
@@ -798,7 +1370,7 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
         }
     }
 
-    private fun startDetailView(subscription: Subscription) {
+    private fun startDetailView(subscription: Subscription, openHistory: Boolean = false) {
         Log.d(TAG, "Entering detail view for subscription $subscription")
 
         val intent = Intent(this, DetailActivity::class.java)
@@ -808,6 +1380,9 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
         intent.putExtra(EXTRA_SUBSCRIPTION_DISPLAY_NAME, displayName(appBaseUrl, subscription))
         intent.putExtra(EXTRA_SUBSCRIPTION_INSTANT, subscription.instant)
         intent.putExtra(EXTRA_SUBSCRIPTION_MUTED_UNTIL, subscription.mutedUntil)
+        if (openHistory) {
+            intent.putExtra(DetailActivity.EXTRA_OPEN_HISTORY, true)
+        }
         startActivity(intent)
     }
 
@@ -820,84 +1395,6 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
         intent.putExtra(DetailActivity.EXTRA_SUBSCRIPTION_TOPIC, subscription.topic)
         intent.putExtra(DetailActivity.EXTRA_SUBSCRIPTION_DISPLAY_NAME, displayName(appBaseUrl, subscription))
         startActivity(intent)
-    }
-
-    private fun handleActionModeClick(subscription: Subscription) {
-        adapter.toggleSelection(subscription.id)
-        if (adapter.selected.isEmpty()) {
-            finishActionMode()
-        } else {
-            actionMode!!.title = adapter.selected.size.toString()
-        }
-    }
-
-    private fun onMultiDeleteClick() {
-        Log.d(DetailActivity.TAG, "Showing multi-delete dialog for selected items")
-
-        val dialog = MaterialAlertDialogBuilder(this)
-            .setMessage(R.string.main_action_mode_delete_dialog_message)
-            .setPositiveButton(R.string.main_action_mode_delete_dialog_permanently_delete) { _, _ ->
-                adapter.selected.map { subscriptionId -> viewModel.remove(this, subscriptionId) }
-                finishActionMode()
-            }
-            .setNegativeButton(R.string.main_action_mode_delete_dialog_cancel) { _, _ ->
-                finishActionMode()
-            }
-            .create()
-        dialog.setOnShowListener {
-            dialog
-                .getButton(AlertDialog.BUTTON_POSITIVE)
-                .dangerButton()
-        }
-        dialog.show()
-    }
-
-    private fun beginActionMode(subscription: Subscription) {
-        actionMode = startSupportActionMode(actionModeCallback)
-        adapter.toggleSelection(subscription.id)
-
-            // Fade out FAB
-        fab.alpha = 1f
-        fab
-            .animate()
-            .alpha(0f)
-            .setDuration(ANIMATION_DURATION)
-            .setListener(object : AnimatorListenerAdapter() {
-                override fun onAnimationEnd(animation: Animator) {
-                    fab.visibility = View.GONE
-                }
-            })
-    }
-
-    private fun finishActionMode() {
-        actionMode!!.finish()
-        endActionModeAndRedraw()
-    }
-
-    private fun endActionModeAndRedraw() {
-        actionMode = null
-        adapter.selected.clear()
-        redrawList()
-
-        // Fade in FAB
-        fab.alpha = 0f
-        fab.visibility = View.VISIBLE
-        fab
-            .animate()
-            .alpha(1f)
-            .setDuration(ANIMATION_DURATION)
-            .setListener(object : AnimatorListenerAdapter() {
-                override fun onAnimationEnd(animation: Animator) {
-                    fab.visibility = View.VISIBLE // Required to replace the old listener
-                }
-            })
-    }
-
-    private fun redrawList() {
-        if (!this::mainList.isInitialized) {
-            return
-        }
-        adapter.notifyItemRangeChanged(0, adapter.currentList.size)
     }
 
     // FIXME 2026-05-04: Remove this migration after 1 month
@@ -940,8 +1437,20 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
         const val EXTRA_SUBSCRIPTION_DISPLAY_NAME = "subscriptionDisplayName"
         const val EXTRA_SUBSCRIPTION_INSTANT = "subscriptionInstant"
         const val EXTRA_SUBSCRIPTION_MUTED_UNTIL = "subscriptionMutedUntil"
+
+        // Preview mode of the urgent takeover; FullScreenAlertActivity has to read the same value
+        const val EXTRA_TEST = "io.heckel.ntfy.EXTRA_TEST"
         const val ANIMATION_DURATION = 80L
         const val ONE_DAY_MILLIS = 86400000L
+
+        // Home layout metrics (dp)
+        private const val FAB_HEIGHT_DP = 56
+        private const val FAB_ICON_DP = 22
+        private const val FAB_CLEARANCE_DP = 16
+        private const val CONTENT_CLEARANCE_DP = 24
+
+        // Undo window of the acknowledge / clear-all snackbars
+        private const val UNDO_SNACKBAR_MILLIS = 5000
 
         // As per documentation: The minimum repeat interval that can be defined is 15 minutes
         // (same as the JobScheduler API), but in practice 15 doesn't work. Using 16 here.

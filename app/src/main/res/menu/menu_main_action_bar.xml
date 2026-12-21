@@ -2,6 +2,9 @@
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
     <item
+        android:id="@+id/main_menu_clear_all"
+        android:title="@string/home_clear_all" />
+    <item
         android:id="@+id/main_menu_connection_error"
         android:icon="@drawable/ic_warning_white_24dp"
         android:title="@string/main_menu_connection_error"
@@ -22,6 +25,9 @@
         android:icon="@drawable/ic_notifications_off_white_outline_24dp"
         android:title="@string/detail_menu_notifications_disabled_forever"
         app:showAsAction="ifRoom" />
+    <item
+        android:id="@+id/main_menu_behavior"
+        android:title="@string/home_menu_behavior" />
     <item
         android:id="@+id/main_menu_settings"
         android:title="@string/main_menu_settings_title" />

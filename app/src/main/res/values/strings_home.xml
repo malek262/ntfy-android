@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Strings for the redesigned Home screen (inbox). -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+    <!-- Header -->
+    <string name="home_action_bar_title">ntfy</string>
+    <string name="home_clear_all">Clear all</string>
+    <string name="home_sos">SOS</string>
+    <string name="home_sos_description">Urgent alert preview</string>
+    <string name="home_bell_description">Notification settings</string>
+    <string name="home_overflow_description">More options</string>
+
+    <!-- Clear all confirmation -->
+    <string name="home_clear_all_confirm_title">Clear all notifications?</string>
+    <plurals name="home_clear_all_confirm_message">
+        <item quantity="one">%1$d notification in the inbox will be acknowledged.</item>
+        <item quantity="other">%1$d notifications in the inbox will be acknowledged.</item>
+    </plurals>
+    <string name="home_clear_all_confirm_cancel">Cancel</string>
+    <string name="home_clear_all_confirm_ok">Clear</string>
+
+    <!-- Undo -->
+    <string name="home_undo">Undo</string>
+    <string name="home_acknowledged_snackbar">Acknowledged</string>
+    <string name="home_cleared_snackbar">Inbox cleared</string>
+
+    <!-- Status pill -->
+    <string name="home_status_description">Delivery status</string>
+    <string name="home_status_live">Live</string>
+    <string name="home_status_offline">Offline</string>
+    <string name="home_status_connecting">Connecting</string>
+    <string name="home_status_polling">Polling</string>
+
+    <!-- Search -->
+    <string name="home_search_hint">Search messages or #topics…</string>
+    <string name="home_search_clear_description">Clear search</string>
+
+    <!-- Channel tabs -->
+    <string name="home_tab_all">All</string>
+    <string name="home_tab_important">Important</string>
+
+    <!-- Pinned urgent card -->
+    <string name="home_pinned_acknowledge">Acknowledge</string>
+    <string name="home_pinned_takeover">Takeover</string>
+
+    <!-- Priority mark, used by the shared priority badge -->
+
+    <!-- Grouped list -->
+    <plurals name="home_group_count">
+        <item quantity="one">%1$d message</item>
+        <item quantity="other">%1$d messages</item>
+    </plurals>
+
+    <!-- Empty states -->
+    <string name="home_empty_title">All caught up</string>
+    <string name="home_empty_subtitle">Nothing unacknowledged. New messages appear here.</string>
+    <string name="home_empty_search_title">No matches</string>
+    <string name="home_empty_search_subtitle">Try another keyword, or a #topic.</string>
+    <string name="home_empty_channel_title">Nothing here yet</string>
+    <string name="home_empty_channel_subtitle">New messages in this channel appear here.</string>
+
+    <!-- End of list -->
+    <string name="home_footer_caught_up">Caught up</string>
+
+    <!-- Bottom navigation -->
+    <string name="home_nav_inbox">Inbox</string>
+    <string name="home_nav_urgent">Important</string>
+    <string name="home_nav_behavior">Behavior</string>
+
+    <!-- FAB -->
+    <string name="home_fab_subscribe">Subscribe</string>
+
+    <!-- Overflow menu -->
+    <string name="home_menu_behavior">Customization &amp; behavior</string>
+</resources>

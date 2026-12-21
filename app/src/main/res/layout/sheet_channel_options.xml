@@ -1,0 +1,325 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Per-channel customization bottom sheet (ui/ChannelOptionsSheet). Option rows and accent
+     swatches are built in code so that they stay quiet, token-colored rows.
+     Layout: scrollable body + 8dp scrim + 1dp divider + 56dp action bar (Cancel / Save). -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/exec_surface"
+    android:orientation="vertical">
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <androidx.core.widget.NestedScrollView
+            android:id="@+id/channel_options_scroll"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:scrollbars="none">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:paddingStart="20dp"
+                android:paddingEnd="20dp"
+                android:paddingBottom="16dp">
+
+                <View
+                    android:id="@+id/channel_options_handle"
+                    android:layout_width="36dp"
+                    android:layout_height="4dp"
+                    android:layout_gravity="center_horizontal"
+                    android:layout_marginTop="12dp"
+                    android:background="@drawable/bg_exec_handle" />
+
+                <!-- Sheet title: 20sp Space Grotesk semibold, clearly larger than the 14sp section labels -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/channel_options_title"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:fontFamily="@font/space_grotesk_semibold"
+                        android:text="@string/channel_options_title"
+                        android:textColor="@color/exec_text_primary"
+                        android:textSize="20sp" />
+
+                    <!-- Reset to defaults lives in the header (M16) -->
+                    <TextView
+                        android:id="@+id/channel_options_reset"
+                        android:layout_width="wrap_content"
+                        android:layout_height="48dp"
+                        android:layout_marginStart="8dp"
+                        android:minWidth="48dp"
+                        android:background="@drawable/options_bg_button_secondary"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:gravity="center"
+                        android:paddingStart="12dp"
+                        android:paddingEnd="12dp"
+                        android:fontFamily="@font/inter_semibold"
+                        android:text="@string/channel_options_reset"
+                        android:textColor="@color/exec_text_primary"
+                        android:textSize="13sp" />
+                </LinearLayout>
+
+                <!-- Display name -->
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:fontFamily="@font/inter_medium"
+                    android:text="@string/channel_options_display_name_label"
+                    android:textColor="@color/exec_text_metadata"
+                    android:textSize="14sp" />
+
+                <EditText
+                    android:id="@+id/channel_options_display_name"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:minHeight="48dp"
+                    android:paddingStart="12dp"
+                    android:paddingEnd="12dp"
+                    android:paddingTop="10dp"
+                    android:paddingBottom="10dp"
+                    android:fontFamily="@font/inter_regular"
+                    android:hint="@string/channel_options_display_name_hint"
+                    android:textColorHint="@color/exec_text_metadata"
+                    android:textSize="15sp"
+                    android:textColor="@color/exec_text_primary"
+                    android:maxLines="1"
+                    android:singleLine="true"
+                    android:imeOptions="actionDone"
+                    android:importantForAutofill="no"
+                    android:inputType="text" />
+
+                <!-- Helper text: 13sp in the metadata colour, clearly smaller than the 15sp field (L11) -->
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:fontFamily="@font/inter_regular"
+                    android:text="@string/channel_options_display_name_helper"
+                    android:textColor="@color/exec_text_metadata"
+                    android:textSize="13sp" />
+
+                <!-- Accent color -->
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="20dp"
+                    android:fontFamily="@font/inter_medium"
+                    android:text="@string/channel_options_accent_label"
+                    android:textColor="@color/exec_text_metadata"
+                    android:textSize="14sp" />
+
+                <!-- Horizontally scrollable swatch row: 48dp items, 16dp content padding, and a 24dp
+                     trailing fade so the last swatch can scroll fully into view (H6). -->
+                <FrameLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp">
+
+                    <HorizontalScrollView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:scrollbars="none">
+
+                        <LinearLayout
+                            android:id="@+id/channel_options_swatches"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:orientation="horizontal"
+                            android:paddingStart="16dp"
+                            android:paddingEnd="16dp" />
+
+                    </HorizontalScrollView>
+
+                    <View
+                        android:layout_width="24dp"
+                        android:layout_height="match_parent"
+                        android:layout_gravity="end"
+                        android:background="@drawable/options_bg_swatch_fade"
+                        android:importantForAccessibility="no" />
+                </FrameLayout>
+
+                <!-- Auto-clear override -->
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="20dp"
+                    android:fontFamily="@font/inter_medium"
+                    android:text="@string/channel_options_auto_clear_label"
+                    android:textColor="@color/exec_text_metadata"
+                    android:textSize="14sp" />
+
+                <LinearLayout
+                    android:id="@+id/channel_options_auto_clear"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:orientation="vertical" />
+
+                <!-- Screen wake & alert mode -->
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="20dp"
+                    android:fontFamily="@font/inter_medium"
+                    android:text="@string/channel_options_alert_mode_label"
+                    android:textColor="@color/exec_text_metadata"
+                    android:textSize="14sp" />
+
+                <LinearLayout
+                    android:id="@+id/channel_options_alert_mode"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:orientation="vertical" />
+
+                <!-- Raw topic (hidden from the main UI) -->
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:layout_marginTop="20dp"
+                    android:background="@color/exec_border" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:fontFamily="@font/inter_medium"
+                    android:text="@string/channel_options_topic_label"
+                    android:textColor="@color/exec_text_metadata"
+                    android:textSize="14sp" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical">
+
+                    <TextView
+                        android:id="@+id/channel_options_topic"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:fontFamily="@font/jetbrains_mono_regular"
+                        android:textSize="12sp"
+                        android:textColor="@color/exec_text_metadata" />
+
+                    <TextView
+                        android:id="@+id/channel_options_topic_copy"
+                        android:layout_width="wrap_content"
+                        android:layout_height="48dp"
+                        android:layout_marginStart="8dp"
+                        android:minWidth="48dp"
+                        android:paddingStart="16dp"
+                        android:paddingEnd="16dp"
+                        android:gravity="center"
+                        android:fontFamily="@font/inter_semibold"
+                        android:text="@string/channel_options_topic_copy"
+                        android:textSize="13sp"
+                        android:textColor="@color/exec_text_primary"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:background="@drawable/options_bg_button_secondary" />
+
+                </LinearLayout>
+
+                <!-- Destructive action at the very bottom of the sheet, separated by a divider (M16) -->
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:layout_marginTop="20dp"
+                    android:background="@color/exec_border" />
+
+                <TextView
+                    android:id="@+id/channel_options_unsubscribe"
+                    android:layout_width="match_parent"
+                    android:layout_height="48dp"
+                    android:layout_marginTop="16dp"
+                    android:background="@drawable/options_bg_button_destructive"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:gravity="center"
+                    android:fontFamily="@font/inter_semibold"
+                    android:text="@string/channel_options_unsubscribe"
+                    android:textColor="@color/exec_danger"
+                    android:textSize="14sp" />
+
+            </LinearLayout>
+
+        </androidx.core.widget.NestedScrollView>
+
+        <!-- 8dp scrim above the sticky footer so no option is sliced in half (H7) -->
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="8dp"
+            android:layout_gravity="bottom"
+            android:background="@drawable/options_bg_scrim_bottom"
+            android:importantForAccessibility="no" />
+    </FrameLayout>
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="@color/exec_border" />
+
+    <!-- 56dp action bar; the navigation-bar inset is added to its bottom padding in code -->
+    <LinearLayout
+        android:id="@+id/channel_options_actions"
+        android:layout_width="match_parent"
+        android:layout_height="56dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="20dp"
+        android:paddingEnd="20dp"
+        android:paddingTop="4dp"
+        android:paddingBottom="4dp">
+
+        <TextView
+            android:id="@+id/channel_options_cancel"
+            android:layout_width="0dp"
+            android:layout_height="48dp"
+            android:layout_weight="1"
+            android:layout_marginEnd="6dp"
+            android:gravity="center"
+            android:fontFamily="@font/inter_semibold"
+            android:text="@string/channel_options_cancel"
+            android:textColor="@color/exec_text_primary"
+            android:textSize="14sp"
+            android:clickable="true"
+            android:focusable="true"
+            android:background="@drawable/options_bg_button_secondary" />
+
+        <TextView
+            android:id="@+id/channel_options_save"
+            android:layout_width="0dp"
+            android:layout_height="48dp"
+            android:layout_weight="1"
+            android:layout_marginStart="6dp"
+            android:gravity="center"
+            android:fontFamily="@font/inter_semibold"
+            android:text="@string/channel_options_save"
+            android:textColor="@color/exec_on_accent_strong"
+            android:textSize="14sp"
+            android:clickable="true"
+            android:focusable="true"
+            android:background="@drawable/options_bg_button_primary" />
+
+    </LinearLayout>
+
+</LinearLayout>

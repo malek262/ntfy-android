@@ -1,0 +1,205 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Pinned urgent (P5) notification at the top of the inbox.
+     Same anatomy as an inbox row (avatar + unread dot, two-slot meta row, leading rail) plus the
+     two explicit actions. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/home_pinned_card"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="12dp"
+    android:clickable="true"
+    android:clipChildren="false"
+    android:focusable="true"
+    android:visibility="gone">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:clipChildren="false"
+        android:orientation="vertical"
+        android:paddingStart="20dp"
+        android:paddingTop="16dp"
+        android:paddingEnd="16dp"
+        android:paddingBottom="16dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:clipChildren="false"
+            android:gravity="top"
+            android:orientation="horizontal">
+
+            <FrameLayout
+                android:id="@+id/home_pinned_icon_background"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:layout_marginEnd="12dp"
+                android:clipChildren="false">
+
+                <ImageView
+                    android:id="@+id/home_pinned_icon"
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:layout_gravity="center"
+                    android:contentDescription="@null"
+                    android:src="@drawable/home_ic_bell"
+                    app:tint="@color/exec_text_secondary" />
+
+                <View
+                    android:id="@+id/home_pinned_dot"
+                    android:layout_width="12dp"
+                    android:layout_height="12dp"
+                    android:layout_gravity="top|end"
+                    android:layout_marginTop="-2dp"
+                    android:layout_marginEnd="-2dp"
+                    android:visibility="gone" />
+
+            </FrameLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <!-- Meta row, two slots: start = priority badge + channel, end = timestamp -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/home_pinned_priority"
+                        android:layout_width="wrap_content"
+                        android:layout_height="28dp"
+                        android:layout_marginEnd="8dp"
+                        android:fontFamily="@font/jetbrains_mono_medium"
+                        android:gravity="center"
+                        android:maxLines="1"
+                        android:minWidth="28dp"
+                        android:paddingStart="8dp"
+                        android:paddingEnd="8dp"
+                        android:textSize="12sp" />
+
+                    <TextView
+                        android:id="@+id/home_pinned_meta"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:ellipsize="end"
+                        android:fontFamily="@font/jetbrains_mono_medium"
+                        android:maxLines="1"
+                        android:maxWidth="160dp"
+                        android:textColor="@color/exec_text_secondary"
+                        android:textSize="12sp" />
+
+                    <TextView
+                        android:id="@+id/home_pinned_timestamp"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="8dp"
+                        android:fontFamily="@font/jetbrains_mono_medium"
+                        android:gravity="end"
+                        android:maxLines="1"
+                        android:textColor="@color/exec_text_metadata"
+                        android:textSize="12sp" />
+
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/home_pinned_title"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:ellipsize="end"
+                    android:fontFamily="@font/space_grotesk_semibold"
+                    android:lineSpacingMultiplier="1.3"
+                    android:maxLines="2"
+                    android:textColor="@color/exec_text_primary"
+                    android:textSize="16sp" />
+
+                <TextView
+                    android:id="@+id/home_pinned_body"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:ellipsize="end"
+                    android:fontFamily="@font/inter_regular"
+                    android:lineSpacingMultiplier="1.5"
+                    android:maxLines="3"
+                    android:textColor="@color/exec_text_secondary"
+                    android:textSize="14sp" />
+
+            </LinearLayout>
+
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:orientation="horizontal">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/home_pinned_acknowledge"
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_weight="1"
+                android:fontFamily="@font/inter_semibold"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:minWidth="0dp"
+                android:minHeight="48dp"
+                android:paddingStart="8dp"
+                android:paddingEnd="8dp"
+                android:text="@string/home_pinned_acknowledge"
+                android:textColor="@color/exec_on_accent_strong"
+                android:textSize="13sp"
+                app:backgroundTint="@color/exec_accent"
+                app:cornerRadius="12dp"
+                app:icon="@drawable/home_ic_check_circle"
+                app:iconGravity="textStart"
+                app:iconPadding="6dp"
+                app:iconSize="18dp"
+                app:iconTint="@color/exec_on_accent_strong" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/home_pinned_takeover"
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_marginStart="8dp"
+                android:layout_weight="1"
+                android:fontFamily="@font/inter_semibold"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:minWidth="0dp"
+                android:minHeight="48dp"
+                android:paddingStart="8dp"
+                android:paddingEnd="8dp"
+                android:text="@string/home_pinned_takeover"
+                android:textColor="@color/exec_text_primary"
+                android:textSize="13sp"
+                app:backgroundTint="@color/exec_surface_highest"
+                app:cornerRadius="12dp"
+                app:icon="@drawable/home_ic_open_in_full"
+                app:iconGravity="textStart"
+                app:iconPadding="6dp"
+                app:iconSize="18dp"
+                app:iconTint="@color/exec_text_primary"
+                app:strokeColor="@color/exec_border"
+                app:strokeWidth="1dp" />
+
+        </LinearLayout>
+
+    </LinearLayout>
+
+    <!-- Leading priority rail of the urgent card -->
+    <View
+        android:layout_width="4dp"
+        android:layout_height="match_parent"
+        android:layout_gravity="start"
+        android:background="@color/exec_priority_urgent" />
+
+</FrameLayout>

@@ -1,0 +1,227 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One notification card of the channel screen. The card chrome (surface + 1dp border + 14dp
+     radius, accent-bright stroke when selected) and the left accent bar color are applied in
+     code, see DetailAdapter. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/channel_card_root"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="horizontal"
+    android:clickable="true"
+    android:focusable="true"
+    android:clipToOutline="true"
+    android:foreground="?android:attr/selectableItemBackground">
+
+    <View
+        android:id="@+id/channel_card_accent"
+        android:layout_width="3dp"
+        android:layout_height="match_parent" />
+
+    <LinearLayout
+        android:id="@+id/channel_card_content"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <!-- Row 1: priority label (Urgent/High only) at the start, timestamp at the end -->
+        <LinearLayout
+            android:id="@+id/channel_card_header"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
+
+            <TextView
+                android:id="@+id/channel_card_priority"
+                android:layout_width="wrap_content"
+                android:layout_height="28dp"
+                android:layout_marginEnd="8dp"
+                android:gravity="center_vertical"
+                android:maxLines="1"
+                android:paddingStart="8dp"
+                android:paddingEnd="8dp"
+                android:textSize="12sp"
+                android:fontFamily="@font/jetbrains_mono_medium" />
+
+            <TextView
+                android:id="@+id/channel_card_timestamp"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="end"
+                android:maxLines="1"
+                android:fontFamily="@font/jetbrains_mono_regular"
+                android:textSize="12sp"
+                android:textColor="@color/exec_text_metadata" />
+
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/channel_card_title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:maxLines="2"
+            android:ellipsize="end"
+            android:textSize="14.5sp"
+            android:textFontWeight="600"
+            android:fontFamily="@font/inter_semibold"
+            android:textColor="@color/exec_text_primary"
+            android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/channel_card_message"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:maxLines="3"
+            android:ellipsize="end"
+            android:lineSpacingExtra="2dp"
+            android:textSize="13.5sp"
+            android:fontFamily="@font/inter_regular"
+            android:textColor="@color/exec_text_secondary" />
+
+        <TextView
+            android:id="@+id/channel_card_read_full"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="@string/channel_card_read_full"
+            android:textSize="12sp"
+            android:textFontWeight="500"
+            android:textColor="@color/exec_text_primary"
+            android:visibility="gone" />
+
+        <LinearLayout
+            android:id="@+id/channel_card_pills"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:visibility="gone">
+
+            <LinearLayout
+                android:id="@+id/channel_card_tags"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal" />
+
+        </LinearLayout>
+
+        <ImageView
+            android:id="@+id/channel_card_attachment_image"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:maxHeight="150dp"
+            android:adjustViewBounds="true"
+            android:scaleType="centerCrop"
+            android:contentDescription="@null"
+            android:visibility="gone" />
+
+        <LinearLayout
+            android:id="@+id/channel_card_attachment_box"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:paddingStart="10dp"
+            android:paddingEnd="10dp"
+            android:paddingTop="8dp"
+            android:paddingBottom="8dp"
+            android:clickable="true"
+            android:focusable="true"
+            android:visibility="gone">
+
+            <ImageView
+                android:id="@+id/channel_card_attachment_icon"
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:layout_marginEnd="8dp"
+                android:contentDescription="@null"
+                app:srcCompat="@drawable/ic_file_document_blue_24dp" />
+
+            <TextView
+                android:id="@+id/channel_card_attachment_info"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:textSize="12sp"
+                android:fontFamily="@font/jetbrains_mono_regular"
+                android:textColor="@color/exec_text_metadata" />
+
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/channel_card_server_actions"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:orientation="horizontal"
+            android:visibility="gone" />
+
+        <!-- Canonical channel-card action set: Acknowledge (filled 48dp pill) + Copy / Snooze
+             as 48dp icon buttons, in a trailing row. -->
+        <LinearLayout
+            android:id="@+id/channel_card_quick_actions"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:orientation="horizontal"
+            android:gravity="center_vertical|end"
+            android:visibility="gone">
+
+            <TextView
+                android:id="@+id/channel_card_acknowledge"
+                android:layout_width="wrap_content"
+                android:layout_height="48dp"
+                android:minWidth="48dp"
+                android:gravity="center"
+                android:paddingStart="16dp"
+                android:paddingEnd="16dp"
+                android:text="@string/channel_card_acknowledge"
+                android:contentDescription="@string/exec_channel_card_acknowledge_description"
+                android:textSize="13sp"
+                android:textFontWeight="500"
+                android:fontFamily="@font/inter_medium"
+                android:textColor="@color/exec_on_accent_strong"
+                android:clickable="true"
+                android:focusable="true" />
+
+            <ImageButton
+                android:id="@+id/channel_card_copy"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:layout_marginStart="8dp"
+                android:background="@drawable/channel_bg_button"
+                android:padding="12dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_content_copy_white_24dp"
+                android:contentDescription="@string/exec_channel_card_copy_description"
+                app:tint="@color/exec_text_primary"
+                android:clickable="true"
+                android:focusable="true" />
+
+            <ImageButton
+                android:id="@+id/channel_card_snooze"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:layout_marginStart="8dp"
+                android:background="@drawable/channel_bg_button"
+                android:padding="12dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/channel_ic_snooze"
+                android:contentDescription="@string/exec_channel_card_snooze_description"
+                app:tint="@color/exec_text_primary"
+                android:clickable="true"
+                android:focusable="true" />
+
+        </LinearLayout>
+
+    </LinearLayout>
+
+</LinearLayout>

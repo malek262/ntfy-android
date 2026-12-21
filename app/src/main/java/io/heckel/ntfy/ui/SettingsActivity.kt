@@ -268,6 +268,14 @@ class SettingsActivity : AppCompatActivity(), PreferenceFragmentCompat.OnPrefere
                 false
             }
 
+            // Customization & behavior (custom screen)
+            val customizationPrefId = context?.getString(R.string.settings_customization_behavior_key) ?: return
+            val customizationPref: Preference? = findPreference(customizationPrefId)
+            customizationPref?.onPreferenceClickListener = OnPreferenceClickListener {
+                startActivity(Intent(requireContext(), BehaviorSettingsActivity::class.java))
+                false
+            }
+
             // Auto download
             val autoDownloadPrefId = context?.getString(R.string.settings_notifications_auto_download_key) ?: return
             val autoDownload: ListPreference? = findPreference(autoDownloadPrefId)

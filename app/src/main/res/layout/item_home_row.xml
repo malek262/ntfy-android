@@ -1,0 +1,150 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One notification row inside a day group.
+     Priority is the primary axis: a 4dp leading rail plus a priority badge in the meta row.
+     Read state is weight + a 12dp dot on the avatar's top-end corner, never colour. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical">
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:clipChildren="false">
+
+        <LinearLayout
+            android:id="@+id/home_row_content"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="?android:attr/selectableItemBackground"
+            android:clickable="true"
+            android:clipChildren="false"
+            android:focusable="true"
+            android:gravity="top"
+            android:minHeight="72dp"
+            android:orientation="horizontal"
+            android:paddingStart="16dp"
+            android:paddingTop="12dp"
+            android:paddingEnd="16dp"
+            android:paddingBottom="12dp">
+
+            <!-- Avatar: neutral circle, the unread dot sits on its top-end corner -->
+            <FrameLayout
+                android:id="@+id/home_row_icon_background"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:layout_marginEnd="12dp"
+                android:clipChildren="false">
+
+                <ImageView
+                    android:id="@+id/home_row_icon"
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:layout_gravity="center"
+                    android:contentDescription="@null" />
+
+                <View
+                    android:id="@+id/home_row_unread"
+                    android:layout_width="12dp"
+                    android:layout_height="12dp"
+                    android:layout_gravity="top|end"
+                    android:layout_marginTop="-2dp"
+                    android:layout_marginEnd="-2dp"
+                    android:visibility="gone" />
+
+            </FrameLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <!-- Meta row, two slots: start = priority badge + channel, end = timestamp -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/home_row_priority"
+                        android:layout_width="wrap_content"
+                        android:layout_height="28dp"
+                        android:layout_marginEnd="8dp"
+                        android:fontFamily="@font/jetbrains_mono_medium"
+                        android:gravity="center"
+                        android:maxLines="1"
+                        android:minWidth="28dp"
+                        android:paddingStart="8dp"
+                        android:paddingEnd="8dp"
+                        android:textSize="12sp" />
+
+                    <TextView
+                        android:id="@+id/home_row_meta"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:ellipsize="end"
+                        android:fontFamily="@font/jetbrains_mono_medium"
+                        android:maxLines="1"
+                        android:maxWidth="160dp"
+                        android:textColor="@color/exec_text_secondary"
+                        android:textSize="12sp" />
+
+                    <TextView
+                        android:id="@+id/home_row_timestamp"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="8dp"
+                        android:fontFamily="@font/jetbrains_mono_medium"
+                        android:gravity="end"
+                        android:maxLines="1"
+                        android:textColor="@color/exec_text_metadata"
+                        android:textSize="12sp" />
+
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/home_row_title"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:ellipsize="end"
+                    android:fontFamily="@font/space_grotesk_semibold"
+                    android:maxLines="2"
+                    android:textColor="@color/exec_text_primary"
+                    android:textSize="14sp" />
+
+                <TextView
+                    android:id="@+id/home_row_body"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:ellipsize="end"
+                    android:fontFamily="@font/inter_regular"
+                    android:maxLines="2"
+                    android:textColor="@color/exec_text_secondary"
+                    android:textSize="14sp" />
+
+            </LinearLayout>
+
+        </LinearLayout>
+
+        <!-- Leading priority rail, tinted per priority in code -->
+        <View
+            android:id="@+id/home_row_rail"
+            android:layout_width="4dp"
+            android:layout_height="match_parent"
+            android:layout_gravity="start"
+            android:background="@color/exec_priority_default" />
+
+    </FrameLayout>
+
+    <View
+        android:id="@+id/home_row_divider"
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="@color/exec_divider" />
+
+</LinearLayout>

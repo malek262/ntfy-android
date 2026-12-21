@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Channel card tag chip: 8dp radius, filled with the highest surface tone. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="@color/exec_surface_highest" />
+    <corners android:radius="8dp" />
+</shape>

@@ -57,3 +57,7 @@ proguard-project.txt
 # Android Studio/IDEA
 *.iml
 .idea
+
+# Local screenshots (kept on disk, never committed)
+screenshots/
+صور/
