@@ -14,9 +14,11 @@
         android:textColor="@color/exec_text_secondary"
         android:textSize="12sp" />
 
+    <!-- 48dp control; the segments themselves are 40dp tall and centered inside 48dp cells. -->
     <LinearLayout
         android:id="@+id/settings_row_segments"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
+        android:layout_height="48dp"
+        android:gravity="center_vertical"
         android:orientation="horizontal" />
 </LinearLayout>

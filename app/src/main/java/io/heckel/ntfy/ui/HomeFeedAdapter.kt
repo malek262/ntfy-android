@@ -45,7 +45,11 @@ class HomeFeedAdapter(
         fun bind(group: HomeGroup) {
             val context = itemView.context
             day.text = group.dayLabel
-            count.text = context.getString(R.string.home_group_count, group.items.size)
+            count.text = context.resources.getQuantityString(
+                R.plurals.home_group_count,
+                group.items.size,
+                group.items.size
+            )
             rowAdapter.submitList(group.items)
         }
     }

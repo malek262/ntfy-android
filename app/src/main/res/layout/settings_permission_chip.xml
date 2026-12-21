@@ -2,10 +2,10 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:background="@drawable/settings_bg_chip"
     android:clickable="true"
     android:focusable="true"
     android:gravity="center_horizontal"
+    android:minHeight="48dp"
     android:orientation="vertical"
     android:padding="12dp">
 
@@ -16,29 +16,22 @@
         android:contentDescription="@null"
         android:scaleType="fitCenter" />
 
-    <LinearLayout
+    <TextView
+        android:id="@+id/settings_chip_label"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginTop="6dp"
-        android:gravity="center_vertical"
-        android:orientation="horizontal">
+        android:fontFamily="@font/inter_semibold"
+        android:gravity="center_horizontal"
+        android:textSize="12sp" />
 
-        <TextView
-            android:id="@+id/settings_chip_label"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:fontFamily="@font/inter_semibold"
-            android:textSize="12sp" />
-
-        <TextView
-            android:id="@+id/settings_chip_bang"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="3dp"
-            android:fontFamily="@font/inter_semibold"
-            android:text="@string/settings_behavior_chip_not_ready"
-            android:textColor="@color/exec_priority_urgent"
-            android:textSize="12sp"
-            android:visibility="gone" />
-    </LinearLayout>
+    <TextView
+        android:id="@+id/settings_chip_state"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
+        android:fontFamily="@font/inter_semibold"
+        android:text="@string/settings_behavior_chip_grant"
+        android:textSize="11sp"
+        android:visibility="gone" />
 </LinearLayout>

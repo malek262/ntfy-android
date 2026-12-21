@@ -31,4 +31,15 @@
     <string name="exec_accent_rose">Rose</string>
     <string name="exec_accent_olive">Olive</string>
     <string name="exec_accent_sea">Sea</string>
+
+    <!-- Review round 1: message reader sheet -->
+    <string name="exec_reader_close_description">Close</string>
+    <string name="exec_reader_channel_overline">Channel</string>
+    <string name="exec_reader_open_channel_description">Open channel %1$s</string>
+    <string name="exec_reader_tags_description">Tags</string>
+
+    <!-- Review round 1: channel screen -->
+    <string name="exec_channel_end_of_day">That\'s everything for today</string>
+    <string name="exec_priority_level_format">%1$s P%2$d</string>
+    <string name="exec_channel_search_description">Search history</string>
 </resources>

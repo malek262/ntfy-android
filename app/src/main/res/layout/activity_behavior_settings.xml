@@ -6,7 +6,7 @@
     android:background="@color/exec_background"
     android:orientation="vertical">
 
-    <!-- Header -->
+    <!-- Header: Behavior is a bottom-nav destination, so there is no back arrow (H11). -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -17,23 +17,9 @@
         android:paddingTop="12dp"
         android:paddingBottom="12dp">
 
-        <ImageView
-            android:id="@+id/settings_back_button"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
-            android:background="@drawable/settings_bg_circle_surface"
-            android:contentDescription="@string/settings_behavior_back_description"
-            android:clickable="true"
-            android:focusable="true"
-            android:padding="10dp"
-            android:scaleType="fitCenter"
-            android:src="@drawable/settings_ic_arrow_back"
-            app:tint="@color/exec_text_primary" />
-
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginStart="12dp"
             android:layout_weight="1"
             android:orientation="vertical">
 
@@ -54,19 +40,21 @@
                 android:textSize="12sp" />
         </LinearLayout>
 
+        <!-- Filled accent action: exec_on_accent_strong on exec_accent = 6.7:1 (H4) -->
         <LinearLayout
             android:id="@+id/settings_test_button"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginStart="8dp"
-            android:background="@drawable/settings_bg_pill_accent_container"
+            android:background="@drawable/settings_bg_button_accent"
             android:clickable="true"
             android:focusable="true"
             android:gravity="center_vertical"
-            android:minHeight="40dp"
+            android:minWidth="48dp"
+            android:minHeight="48dp"
             android:orientation="horizontal"
-            android:paddingStart="12dp"
-            android:paddingEnd="12dp">
+            android:paddingStart="14dp"
+            android:paddingEnd="14dp">
 
             <ImageView
                 android:layout_width="16dp"
@@ -74,7 +62,7 @@
                 android:contentDescription="@null"
                 android:scaleType="fitCenter"
                 android:src="@drawable/settings_ic_play_arrow"
-                app:tint="@color/exec_accent_on_container" />
+                app:tint="@color/exec_on_accent_strong" />
 
             <TextView
                 android:layout_width="wrap_content"
@@ -82,8 +70,8 @@
                 android:layout_marginStart="6dp"
                 android:fontFamily="@font/inter_semibold"
                 android:text="@string/settings_behavior_test_p5"
-                android:textColor="@color/exec_accent_on_container"
-                android:textSize="12sp" />
+                android:textColor="@color/exec_on_accent_strong"
+                android:textSize="13sp" />
         </LinearLayout>
     </LinearLayout>
 
@@ -107,11 +95,12 @@
             android:paddingStart="16dp"
             android:paddingEnd="16dp"
             android:paddingTop="4dp"
-            android:paddingBottom="96dp" />
+            android:paddingBottom="16dp" />
     </ScrollView>
 
     <!-- Bottom navigation -->
     <LinearLayout
+        android:id="@+id/settings_bottom_nav"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:background="@color/exec_background"
@@ -140,6 +129,7 @@
                 android:focusable="true"
                 android:gravity="center_horizontal"
                 android:minHeight="48dp"
+                android:minWidth="48dp"
                 android:orientation="vertical">
 
                 <FrameLayout
@@ -177,6 +167,7 @@
                 android:focusable="true"
                 android:gravity="center_horizontal"
                 android:minHeight="48dp"
+                android:minWidth="48dp"
                 android:orientation="vertical">
 
                 <FrameLayout
@@ -214,6 +205,7 @@
                 android:focusable="true"
                 android:gravity="center_horizontal"
                 android:minHeight="48dp"
+                android:minWidth="48dp"
                 android:orientation="vertical">
 
                 <FrameLayout

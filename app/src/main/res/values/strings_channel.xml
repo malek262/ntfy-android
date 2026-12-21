@@ -31,11 +31,11 @@
     <!-- Channel options sheet -->
     <string name="channel_options_title">Channel options</string>
     <string name="channel_options_display_name_label">Display name</string>
-    <string name="channel_options_display_name_hint">Display name</string>
+    <string name="channel_options_display_name_hint">e.g. Production alerts</string>
     <string name="channel_options_display_name_helper">Shown instead of the topic everywhere in the app</string>
     <string name="channel_options_accent_label">Accent color</string>
     <string name="channel_options_accent_default">Default</string>
-    <string name="channel_options_auto_clear_label">Auto-clear on open</string>
+    <string name="channel_options_auto_clear_label">Auto-clear override</string>
     <string name="channel_options_auto_clear_global">Use global</string>
     <string name="channel_options_auto_clear_on_open">Auto-clear on open</string>
     <string name="channel_options_auto_clear_manual">Require manual acknowledge</string>
@@ -48,5 +48,7 @@
     <string name="channel_options_topic_copy">Copy</string>
     <string name="channel_options_topic_copy_label">Topic</string>
     <string name="channel_options_option_selected_description">Selected</string>
+    <string name="channel_options_cancel">Cancel</string>
+    <string name="channel_options_save">Save</string>
 
 </resources>

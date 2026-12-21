@@ -175,51 +175,49 @@
             <TextView
                 android:id="@+id/channel_card_acknowledge"
                 android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:paddingStart="12dp"
-                android:paddingEnd="12dp"
-                android:paddingTop="5dp"
-                android:paddingBottom="5dp"
+                android:layout_height="48dp"
+                android:minWidth="48dp"
+                android:gravity="center"
+                android:paddingStart="16dp"
+                android:paddingEnd="16dp"
                 android:text="@string/channel_card_acknowledge"
-                android:textSize="12sp"
+                android:textSize="13sp"
                 android:textFontWeight="500"
-                android:textColor="@color/exec_text_on_accent"
+                android:textColor="@color/exec_on_accent_strong"
                 android:clickable="true"
                 android:focusable="true" />
 
             <TextView
                 android:id="@+id/channel_card_copy"
                 android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
+                android:layout_height="48dp"
+                android:minWidth="48dp"
                 android:layout_marginStart="8dp"
-                android:paddingStart="8dp"
-                android:paddingEnd="8dp"
-                android:paddingTop="5dp"
-                android:paddingBottom="5dp"
+                android:gravity="center"
+                android:paddingStart="16dp"
+                android:paddingEnd="16dp"
                 android:text="@string/channel_card_copy"
-                android:textSize="12sp"
+                android:textSize="13sp"
                 android:textFontWeight="500"
                 android:textColor="@color/exec_text_primary"
                 android:clickable="true"
-                android:focusable="true"
-                android:background="?android:attr/selectableItemBackground" />
+                android:focusable="true" />
 
             <TextView
                 android:id="@+id/channel_card_snooze"
                 android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="4dp"
-                android:paddingStart="8dp"
-                android:paddingEnd="8dp"
-                android:paddingTop="5dp"
-                android:paddingBottom="5dp"
+                android:layout_height="48dp"
+                android:minWidth="48dp"
+                android:layout_marginStart="8dp"
+                android:gravity="center"
+                android:paddingStart="16dp"
+                android:paddingEnd="16dp"
                 android:text="@string/channel_card_snooze"
-                android:textSize="12sp"
+                android:textSize="13sp"
                 android:textFontWeight="500"
                 android:textColor="@color/exec_text_primary"
                 android:clickable="true"
-                android:focusable="true"
-                android:background="?android:attr/selectableItemBackground" />
+                android:focusable="true" />
 
         </LinearLayout>
 

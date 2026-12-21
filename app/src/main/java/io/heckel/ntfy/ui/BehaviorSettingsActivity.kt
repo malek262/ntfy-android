@@ -14,12 +14,14 @@ import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.content.res.ResourcesCompat
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.materialswitch.MaterialSwitch
 import io.heckel.ntfy.R
@@ -54,9 +56,10 @@ class BehaviorSettingsActivity : AppCompatActivity() {
 
     private class PermissionChip(
         val permission: Permission,
+        val view: View,
         val icon: ImageView,
         val label: TextView,
-        val bang: TextView
+        val state: TextView
     )
 
     private class SwitchRow(val view: View, val title: TextView, val subtitle: TextView, val toggle: MaterialSwitch)
@@ -86,19 +89,38 @@ class BehaviorSettingsActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_behavior_settings)
+        applySystemBars()
         repository = Repository.getInstance(this)
         notificationManager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         powerManager = getSystemService(Context.POWER_SERVICE) as PowerManager
         content = findViewById(R.id.settings_content)
 
-        findViewById<View>(R.id.settings_back_button).setOnClickListener { finish() }
         findViewById<View>(R.id.settings_test_button).setOnClickListener { startTestAlert() }
         findViewById<View>(R.id.settings_nav_inbox).setOnClickListener { finish() }
         findViewById<View>(R.id.settings_nav_urgent).setOnClickListener { finish() }
+        applyBottomNavPadding()
 
         lifecycleScope.launch {
             val snapshot = withContext(Dispatchers.IO) { readSnapshot() }
             buildSections(snapshot)
+        }
+    }
+
+    // The status bar is part of the surface, never an accent band (H5).
+    private fun applySystemBars() {
+        window.statusBarColor = Design.background(this)
+        window.navigationBarColor = Design.background(this)
+        WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = false
+    }
+
+    // The scrolling content must clear the bottom navigation (M13).
+    private fun applyBottomNavPadding() {
+        val nav = findViewById<View>(R.id.settings_bottom_nav)
+        nav.addOnLayoutChangeListener { view, _, top, _, bottom, _, _, _, _ ->
+            val padding = (bottom - top) + dp(16)
+            if (content.paddingBottom != padding) {
+                content.setPadding(content.paddingLeft, content.paddingTop, content.paddingRight, padding)
+            }
         }
     }
 
@@ -168,26 +190,26 @@ class BehaviorSettingsActivity : AppCompatActivity() {
         content.addView(row)
 
         val chips = listOf(
-            Triple(R.drawable.settings_ic_layers, R.string.settings_behavior_chip_overlay, Permission.OVERLAY),
+            Triple(R.drawable.settings_ic_fullscreen, R.string.settings_behavior_chip_overlay, Permission.OVERLAY),
             Triple(R.drawable.settings_ic_do_not_disturb_off, R.string.settings_behavior_chip_dnd, Permission.DND),
             Triple(R.drawable.settings_ic_battery_full, R.string.settings_behavior_chip_unrestricted, Permission.BATTERY)
         )
-        chips.forEachIndexed { index, (iconRes, labelRes, permission) ->
+        chips.forEachIndexed { index, (_, labelRes, permission) ->
             val chip = inflater.inflate(R.layout.settings_permission_chip, row, false)
             chip.layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
                 if (index > 0) marginStart = dp(4)
             }
-            val icon = chip.findViewById<ImageView>(R.id.settings_chip_icon)
-            icon.setImageResource(iconRes)
+            chip.minimumHeight = dp(48)
             chip.findViewById<TextView>(R.id.settings_chip_label).setText(labelRes)
             chip.setOnClickListener { openPermissionSettings(permission) }
             row.addView(chip)
             permissionChips.add(
                 PermissionChip(
                     permission,
-                    icon,
+                    chip,
+                    chip.findViewById(R.id.settings_chip_icon),
                     chip.findViewById(R.id.settings_chip_label),
-                    chip.findViewById(R.id.settings_chip_bang)
+                    chip.findViewById(R.id.settings_chip_state)
                 )
             )
         }
@@ -202,12 +224,40 @@ class BehaviorSettingsActivity : AppCompatActivity() {
                 Permission.BATTERY -> powerManager.isIgnoringBatteryOptimizations(packageName)
             }
             if (isReady) ready++
-            val color = if (isReady) Design.accentBright(this) else Design.textSecondary(this)
-            chip.icon.setColorFilter(color)
-            chip.label.setTextColor(color)
-            chip.bang.visibility = if (isReady) View.GONE else View.VISIBLE
+
+            // Granted: accent check + accent border. Missing: warning icon + warning border + "Grant".
+            val stateColor = if (isReady) Design.accent(this) else Design.warning(this)
+            chip.icon.setImageResource(
+                if (isReady) R.drawable.settings_ic_check else R.drawable.settings_ic_warning
+            )
+            chip.icon.setColorFilter(if (isReady) Design.accentBright(this) else stateColor)
+            chip.label.setTextColor(
+                if (isReady) Design.textPrimary(this) else Design.textSecondary(this)
+            )
+            chip.state.visibility = if (isReady) View.GONE else View.VISIBLE
+            chip.state.setTextColor(stateColor)
+            chip.view.background = chipBackground(isReady)
+            chip.view.contentDescription = getString(
+                R.string.settings_behavior_chip_description,
+                chip.label.text,
+                getString(
+                    if (isReady) R.string.settings_behavior_chip_granted
+                    else R.string.settings_behavior_chip_grant
+                )
+            )
         }
         permissionCountView?.text = getString(R.string.settings_behavior_permissions_ready, ready)
+    }
+
+    private fun chipBackground(granted: Boolean): GradientDrawable = GradientDrawable().apply {
+        shape = GradientDrawable.RECTANGLE
+        cornerRadius = dp(8).toFloat()
+        setColor(Design.surfaceLow(this@BehaviorSettingsActivity))
+        setStroke(
+            dp(1),
+            if (granted) Design.accent(this@BehaviorSettingsActivity)
+            else Design.warning(this@BehaviorSettingsActivity)
+        )
     }
 
     private fun canUseFullScreenIntent(): Boolean {
@@ -499,7 +549,7 @@ class BehaviorSettingsActivity : AppCompatActivity() {
         val card = inflater.inflate(R.layout.settings_card, content, false) as LinearLayout
         card.background = GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
-            cornerRadius = dp(16).toFloat()
+            cornerRadius = dp(12).toFloat()
             setColor(Design.surfaceLow(this@BehaviorSettingsActivity))
             setStroke(dp(1), Design.border(this@BehaviorSettingsActivity))
         }
@@ -548,9 +598,8 @@ class BehaviorSettingsActivity : AppCompatActivity() {
         val view = inflater.inflate(R.layout.settings_priority_header, parent, false)
         val badge = view.findViewById<TextView>(R.id.settings_priority_badge)
         badge.text = getString(R.string.settings_customization_priority_number, priority)
-        val (badgeBackground, badgeText) = badgeColors(priority)
-        badge.background = roundedDrawable(badgeBackground, 8)
-        badge.setTextColor(badgeText)
+        badge.background = badgeBackground(priority)
+        badge.setTextColor(badgeTextColor(priority))
         val title = view.findViewById<TextView>(R.id.settings_row_title)
         title.setText(titleRes)
         val subtitleView = view.findViewById<TextView>(R.id.settings_row_subtitle)
@@ -560,12 +609,28 @@ class BehaviorSettingsActivity : AppCompatActivity() {
         return PriorityHeader(view, badge, title, subtitleView, toggle)
     }
 
-    private fun badgeColors(priority: Int): Pair<Int, Int> = when (priority) {
-        PRIORITY_MAX -> Design.priorityUrgentContainer(this) to Design.priorityUrgentOn(this)
-        PRIORITY_HIGH -> Design.priorityHighContainer(this) to
-            ContextCompat.getColor(this, R.color.exec_priority_high)
-        PRIORITY_DEFAULT -> Design.accentContainer(this) to Design.accentBright(this)
-        else -> Design.surfaceHigh(this) to Design.textSecondary(this)
+    /**
+     * P5 and P4 are filled semantic badges. P3 (default) is a neutral outline chip: emerald is
+     * reserved for selected/interactive states, never for a priority level (H12).
+     */
+    private fun badgeBackground(priority: Int): GradientDrawable = GradientDrawable().apply {
+        shape = GradientDrawable.RECTANGLE
+        cornerRadius = dp(8).toFloat()
+        when (priority) {
+            PRIORITY_MAX -> setColor(Design.priorityUrgentContainer(this@BehaviorSettingsActivity))
+            PRIORITY_HIGH -> setColor(Design.priorityHighContainer(this@BehaviorSettingsActivity))
+            PRIORITY_DEFAULT -> {
+                setColor(android.graphics.Color.TRANSPARENT)
+                setStroke(dp(1), Design.border(this@BehaviorSettingsActivity))
+            }
+            else -> setColor(Design.surfaceHigh(this@BehaviorSettingsActivity))
+        }
+    }
+
+    private fun badgeTextColor(priority: Int): Int = when (priority) {
+        PRIORITY_MAX -> Design.priorityUrgentOn(this)
+        PRIORITY_HIGH -> ContextCompat.getColor(this, R.color.exec_priority_high)
+        else -> Design.textSecondary(this)
     }
 
     private fun inflateSegmentedRow(
@@ -586,21 +651,35 @@ class BehaviorSettingsActivity : AppCompatActivity() {
         }
 
         val segments = row.findViewById<LinearLayout>(R.id.settings_row_segments)
+        segments.background = roundedDrawable(Design.surfaceHigh(this), 12)
         val font = ResourcesCompat.getFont(this, R.font.inter_semibold)
         options.forEachIndexed { index, text ->
+            // 48dp tappable cell holding the 40dp visual segment (C3).
+            val cell = FrameLayout(this)
+            cell.layoutParams = LinearLayout.LayoutParams(0, dp(48), 1f)
+            cell.isClickable = true
+            cell.isFocusable = true
+
             val segment = TextView(this)
             segment.text = text
             segment.gravity = Gravity.CENTER
             segment.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
             segment.typeface = font
-            segment.layoutParams = LinearLayout.LayoutParams(0, dp(44), 1f).apply {
-                if (index > 0) marginStart = dp(6)
+            segment.layoutParams = FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                dp(40),
+                Gravity.CENTER_VERTICAL
+            ).apply {
+                marginStart = dp(2)
+                marginEnd = dp(2)
             }
-            segment.setOnClickListener {
+            cell.addView(segment)
+
+            cell.setOnClickListener {
                 applySelection(segments, index)
                 onSelect(index)
             }
-            segments.addView(segment)
+            segments.addView(cell)
         }
         applySelection(segments, selectedIndex)
         return row
@@ -608,13 +687,13 @@ class BehaviorSettingsActivity : AppCompatActivity() {
 
     private fun applySelection(segments: LinearLayout, selectedIndex: Int) {
         for (i in 0 until segments.childCount) {
-            val segment = segments.getChildAt(i) as TextView
+            val segment = (segments.getChildAt(i) as ViewGroup).getChildAt(0) as TextView
             if (i == selectedIndex) {
-                segment.setTextColor(Design.textOnAccent(this))
+                segment.setTextColor(ContextCompat.getColor(this, R.color.exec_on_accent_strong))
                 segment.background = roundedDrawable(Design.accent(this), 8)
             } else {
                 segment.setTextColor(Design.textSecondary(this))
-                segment.background = roundedDrawable(Design.surfaceHigh(this), 8)
+                segment.background = null
             }
         }
     }

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Material Symbols "fullscreen" (expand-corners). Replaces the ambiguous stacked-layers glyph. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="960"
+    android:viewportHeight="960">
+    <group android:translateY="960">
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M120-120v-320h80v240h240v80H120Zm520 0v-80h240v-240h80v320H640ZM120-520v-320h320v80H200v240h-80Zm720 0v-240H600v-80h320v320h-80Z" />
+    </group>
+</vector>

@@ -116,6 +116,7 @@ class DetailActivity : AppCompatActivity(), NotificationFragment.NotificationSet
     private var historyNotifications: List<Notification> = emptyList()
     private var historyLoaded = false
     private var cardPrefsSignature = 0
+    private var listSystemBottom: Int = 0
 
     // Action mode stuff
     private var actionMode: ActionMode? = null
@@ -314,14 +315,17 @@ class DetailActivity : AppCompatActivity(), NotificationFragment.NotificationSet
         val onNotificationLongClick = { n: Notification -> onNotificationLongClick(n) }
 
         adapter = DetailAdapter(this, lifecycleScope, repository, onNotificationClick, onNotificationLongClick)
+        adapter.channelName = subscriptionDisplayName
         mainList = findViewById(R.id.detail_notification_list)
+        mainList.layoutManager = androidx.recyclerview.widget.LinearLayoutManager(this)
         mainList.adapter = adapter
         
         // Apply window insets to ensure content is not covered by navigation bar
         mainList.clipToPadding = false
-        ViewCompat.setOnApplyWindowInsetsListener(mainList) { v, insets ->
+        ViewCompat.setOnApplyWindowInsetsListener(mainList) { _, insets ->
             val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            v.updatePadding(bottom = systemBars.bottom)
+            listSystemBottom = systemBars.bottom
+            applyComposerPadding()
             insets
         }
 
@@ -434,7 +438,8 @@ class DetailActivity : AppCompatActivity(), NotificationFragment.NotificationSet
         searchField = findViewById(R.id.detail_channel_search)
         searchClearButton = findViewById(R.id.detail_channel_search_clear)
 
-        // Segmented container: nested surface, 1dp border, fully rounded, 3dp padding
+        // Segmented container: nested surface, 1dp border, fully rounded, 4dp padding; the
+        // segments themselves are 40dp inside a 48dp control
         switcherContainer.background = GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
             cornerRadius = Design.dp(this@DetailActivity, 100).toFloat()
@@ -453,10 +458,11 @@ class DetailActivity : AppCompatActivity(), NotificationFragment.NotificationSet
             ChannelOptionsSheet.show(supportFragmentManager, subscriptionId)
         }
 
-        // History search field: nested surface, 1dp border, 10dp radius
+        // History search field: same shape as the Home search (nested surface, 1dp border,
+        // fully rounded), 48dp tall with a leading magnifier
         searchBox.background = GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
-            cornerRadius = Design.dp(this@DetailActivity, 10).toFloat()
+            cornerRadius = Design.dp(this@DetailActivity, 100).toFloat()
             setColor(Design.surfaceNested(this@DetailActivity))
             setStroke(Design.dp(this@DetailActivity, 1), Design.border(this@DetailActivity))
         }
@@ -479,8 +485,8 @@ class DetailActivity : AppCompatActivity(), NotificationFragment.NotificationSet
 
         tabActiveView.background = segmentBackground(selected = !history)
         tabHistoryView.background = segmentBackground(selected = history)
-        tabActiveView.setTextColor(if (history) Design.textSecondary(this) else Design.textPrimary(this))
-        tabHistoryView.setTextColor(if (history) Design.textPrimary(this) else Design.textSecondary(this))
+        tabActiveView.setTextColor(if (history) Design.textSecondary(this) else Design.accentOnContainer(this))
+        tabHistoryView.setTextColor(if (history) Design.accentOnContainer(this) else Design.textSecondary(this))
 
         searchBox.isVisible = history
         if (!history) {
@@ -505,15 +511,14 @@ class DetailActivity : AppCompatActivity(), NotificationFragment.NotificationSet
         tabActiveView.text = getString(R.string.channel_tab_active, activeNotifications.size)
     }
 
-    // Selected segment: raised surface with a hairline border, fully rounded; unselected segments
-    // are transparent
+    // Selected segment: accent container fill with accent-on-container text; unselected segments
+    // are transparent with secondary text
     private fun segmentBackground(selected: Boolean): GradientDrawable? {
         if (!selected) return null
         return GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
             cornerRadius = Design.dp(this@DetailActivity, 100).toFloat()
-            setColor(Design.surface(this@DetailActivity))
-            setStroke(Design.dp(this@DetailActivity, 1), Design.border(this@DetailActivity))
+            setColor(Design.accentContainer(this@DetailActivity))
         }
     }
 
@@ -552,6 +557,10 @@ class DetailActivity : AppCompatActivity(), NotificationFragment.NotificationSet
             }
             items.add(DetailItem.Card(notification))
         }
+        // Active tab only: a quiet end-of-list line, so the tab does not look 60% empty
+        if (!showingHistory && items.isNotEmpty()) {
+            items.add(DetailItem.Footer(getString(R.string.exec_channel_end_of_day)))
+        }
         return items
     }
 
@@ -576,7 +585,7 @@ class DetailActivity : AppCompatActivity(), NotificationFragment.NotificationSet
     // The message bar layout is shared; only its tokens are applied here
     private fun styleMessageBar() {
         val card = messageBar.findViewById<MaterialCardView>(R.id.message_bar_card)
-        card.radius = Design.dp(this, 100).toFloat()
+        card.radius = Design.dp(this, 12).toFloat()
         card.setCardBackgroundColor(Design.surface(this))
         card.setStrokeWidth(Design.dp(this, 1))
         card.setStrokeColor(Design.border(this))
@@ -585,8 +594,23 @@ class DetailActivity : AppCompatActivity(), NotificationFragment.NotificationSet
         messageBarText.setHintTextColor(Design.textMetadata(this))
         messageBarExpandButton.setColorFilter(Design.textSecondary(this))
 
+        // Filled accent button: the icon must use the strong on-accent tone (6.7:1)
         messageBarPublishButton.backgroundTintList = ColorStateList.valueOf(Design.accent(this))
-        messageBarPublishButton.imageTintList = ColorStateList.valueOf(Design.textOnAccent(this))
+        messageBarPublishButton.imageTintList =
+            ColorStateList.valueOf(ContextCompat.getColor(this, R.color.exec_on_accent_strong))
+    }
+
+    // The composer lives in the bottom bar of the layout; the list gets bottom content padding of
+    // composer height + 16dp so the newest card at the bottom stays fully readable.
+    private fun applyComposerPadding() {
+        if (!this::mainList.isInitialized || !this::messageBar.isInitialized) {
+            return
+        }
+        val composerHeight = if (messageBar.isVisible) messageBar.height else 0
+        val bottom = composerHeight + Design.dp(this, 16) + listSystemBottom
+        if (mainList.paddingBottom != bottom) {
+            mainList.updatePadding(bottom = bottom)
+        }
     }
 
     private fun setupPublishUI() {
@@ -601,6 +625,12 @@ class DetailActivity : AppCompatActivity(), NotificationFragment.NotificationSet
         if (repository.getMessageBarEnabled()) {
             fab.visibility = View.GONE
             messageBar.visibility = View.VISIBLE
+            messageBar.addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom ->
+                if (bottom - top != oldBottom - oldTop) {
+                    applyComposerPadding()
+                }
+            }
+            applyComposerPadding()
 
             // Send button click
             messageBarPublishButton.setOnClickListener {
@@ -626,6 +656,7 @@ class DetailActivity : AppCompatActivity(), NotificationFragment.NotificationSet
             // Show FAB, hide message bar
             fab.visibility = View.VISIBLE
             messageBar.visibility = View.GONE
+            applyComposerPadding()
 
             fab.setOnClickListener {
                 openPublishDialog("")
@@ -724,6 +755,9 @@ class DetailActivity : AppCompatActivity(), NotificationFragment.NotificationSet
             val subscription = repository.getSubscription(subscriptionId) ?: return@launch
             subscriptionMutedUntil = subscription.mutedUntil
             subscriptionDisplayName = displayName(appBaseUrl, subscription)
+            if (this::adapter.isInitialized) {
+                adapter.channelName = subscriptionDisplayName
+            }
 
             showHideMenuItems()
             updateTitle(subscriptionDisplayName)

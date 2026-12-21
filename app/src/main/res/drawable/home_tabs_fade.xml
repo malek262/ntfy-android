@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Trailing fade of the channel tab strip: transparent on the left, page background on the right. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <gradient
+        android:angle="0"
+        android:startColor="#000D0F0E"
+        android:endColor="#FF0D0F0E"
+        android:type="linear" />
+</shape>

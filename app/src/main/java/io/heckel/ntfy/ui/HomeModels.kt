@@ -3,7 +3,9 @@ package io.heckel.ntfy.ui
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
 import android.graphics.drawable.RippleDrawable
+import androidx.core.content.ContextCompat
 import io.heckel.ntfy.R
 import io.heckel.ntfy.db.Notification
 
@@ -74,14 +76,37 @@ object HomeShapes {
         rounded(context, 100, Design.surfaceNested(context), Design.border(context))
 
     fun groupBackground(context: Context): GradientDrawable =
-        rounded(context, 16, Design.surfaceLow(context), Design.border(context))
+        rounded(context, 12, Design.surfaceLow(context), Design.border(context))
 
-    fun pinnedCardBackground(context: Context): GradientDrawable = rounded(
-        context,
-        16,
-        Design.priorityUrgentContainer(context),
-        Design.priorityUrgentBorder(context)
-    )
+    /**
+     * Pinned urgent card: `exec_surface_high` with the `exec_urgent_tint` overlay on top. The
+     * overlay is an opaque 12%-red-over-surface-high token, so stacking it keeps the base colour
+     * in one place without a saturated red block.
+     */
+    fun pinnedCardBackground(context: Context): LayerDrawable {
+        val base = rounded(context, 12, Design.surfaceHigh(context))
+        val overlay = rounded(
+            context,
+            12,
+            ContextCompat.getColor(context, R.color.exec_urgent_tint)
+        )
+        return LayerDrawable(arrayOf(base, overlay))
+    }
+
+    /** Tonal destructive icon button (SOS): 12dp radius, `exec_error_tint` fill, with a ripple. */
+    fun tonalDangerBackground(context: Context): RippleDrawable {
+        val content = rounded(
+            context,
+            12,
+            ContextCompat.getColor(context, R.color.exec_error_tint)
+        )
+        val mask = rounded(context, 12, 0xFFFFFFFF.toInt())
+        return RippleDrawable(ColorStateList.valueOf(0x26FFFFFF), content, mask)
+    }
+
+    /** Secondary action button: `exec_surface_highest` fill with a 1dp `exec_border` stroke. */
+    fun secondaryButtonBackground(context: Context): GradientDrawable =
+        rounded(context, 12, Design.surfaceHighest(context), Design.border(context))
 
     fun navPillBackground(context: Context): GradientDrawable =
         rounded(context, 100, Design.accentContainer(context))

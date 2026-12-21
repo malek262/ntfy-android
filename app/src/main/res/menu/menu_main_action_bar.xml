@@ -2,6 +2,9 @@
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
     <item
+        android:id="@+id/main_menu_clear_all"
+        android:title="@string/home_clear_all" />
+    <item
         android:id="@+id/main_menu_connection_error"
         android:icon="@drawable/ic_warning_white_24dp"
         android:title="@string/main_menu_connection_error"

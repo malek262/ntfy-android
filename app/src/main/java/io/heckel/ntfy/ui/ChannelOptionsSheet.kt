@@ -1,19 +1,29 @@
 package io.heckel.ntfy.ui
 
+import android.app.Dialog
 import android.content.Context
+import android.content.res.ColorStateList
+import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
+import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowManager
 import android.view.inputmethod.EditorInfo
 import android.widget.EditText
+import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
-import androidx.core.view.isVisible
+import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.fragment.app.FragmentManager
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
+import com.google.android.material.radiobutton.MaterialRadioButton
 import io.heckel.ntfy.R
 import io.heckel.ntfy.db.ALERT_MODE_ALWAYS_WAKE
 import io.heckel.ntfy.db.ALERT_MODE_FULL_SCREEN_ONLY
@@ -31,12 +41,15 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * Per-channel customization bottom sheet. Every change is saved immediately.
+ * Per-channel customization bottom sheet, used as a form: edits are kept in a local draft and
+ * written to the database when the user taps "Save". "Cancel" (and any other dismissal) discards
+ * the draft. The persisted fields are unchanged: display name, accent color, auto-clear override
+ * and alert-mode override.
  */
 class ChannelOptionsSheet : BottomSheetDialogFragment() {
     private val repository by lazy { Repository.getInstance(requireContext()) }
     private var subscriptionId: Long = 0L
-    private var subscription: Subscription? = null
+    private var draft: Subscription? = null
 
     private lateinit var displayNameField: EditText
     private lateinit var swatches: LinearLayout
@@ -50,6 +63,18 @@ class ChannelOptionsSheet : BottomSheetDialogFragment() {
         subscriptionId = arguments?.getLong(ARG_SUBSCRIPTION_ID) ?: 0L
     }
 
+    override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
+        val dialog = super.onCreateDialog(savedInstanceState)
+        // 60% black scrim (exec_scrim_sheet) so the content behind the sheet is not readable
+        val dim = Color.alpha(ContextCompat.getColor(requireContext(), R.color.exec_scrim_sheet)) / 255f
+        dialog.window?.let { window ->
+            window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+            window.setDimAmount(dim)
+            window.attributes = window.attributes?.apply { dimAmount = dim }
+        }
+        return dialog
+    }
+
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
         val view = inflater.inflate(R.layout.sheet_channel_options, container, false)
         displayNameField = view.findViewById(R.id.channel_options_display_name)
@@ -59,6 +84,9 @@ class ChannelOptionsSheet : BottomSheetDialogFragment() {
         topicView = view.findViewById(R.id.channel_options_topic)
 
         displayNameField.background = inputBackground(requireContext())
+        view.findViewById<View>(R.id.channel_options_cancel).setOnClickListener { dismissAllowingStateLoss() }
+        view.findViewById<View>(R.id.channel_options_save).setOnClickListener { save() }
+        applyNavigationBarPadding(view)
         return view
     }
 
@@ -67,23 +95,17 @@ class ChannelOptionsSheet : BottomSheetDialogFragment() {
 
         val topicCopy: TextView = view.findViewById(R.id.channel_options_topic_copy)
         topicCopy.setOnClickListener {
-            val current = subscription ?: return@setOnClickListener
+            val current = draft ?: return@setOnClickListener
             val url = topicUrl(current.baseUrl, current.topic)
             copyToClipboard(requireContext(), getString(R.string.channel_options_topic_copy_label), url)
         }
 
         displayNameField.setOnEditorActionListener { _, actionId, _ ->
             if (actionId == EditorInfo.IME_ACTION_DONE) {
-                saveDisplayName()
                 displayNameField.clearFocus()
                 true
             } else {
                 false
-            }
-        }
-        displayNameField.setOnFocusChangeListener { _, hasFocus ->
-            if (!hasFocus) {
-                saveDisplayName()
             }
         }
 
@@ -93,14 +115,20 @@ class ChannelOptionsSheet : BottomSheetDialogFragment() {
                 dismissAllowingStateLoss()
                 return@launch
             }
-            subscription = loaded
+            draft = loaded
             render(loaded)
         }
     }
 
-    override fun onDismiss(dialog: android.content.DialogInterface) {
-        saveDisplayName()
-        super.onDismiss(dialog)
+    private fun applyNavigationBarPadding(root: View) {
+        val actions = root.findViewById<View>(R.id.channel_options_actions)
+        val baseBottom = actions.paddingBottom
+        ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
+            val bottom = insets.getInsets(WindowInsetsCompat.Type.systemBars()).bottom
+            actions.setPadding(actions.paddingLeft, actions.paddingTop, actions.paddingRight, baseBottom + bottom)
+            insets
+        }
+        ViewCompat.requestApplyInsets(root)
     }
 
     private fun render(subscription: Subscription) {
@@ -146,13 +174,13 @@ class ChannelOptionsSheet : BottomSheetDialogFragment() {
     private fun renderSwatches(subscription: Subscription) {
         swatches.removeAllViews()
         val context = requireContext()
-        val accents = Design.channelAccents(context)
-        val slate = androidx.core.content.ContextCompat.getColor(context, R.color.exec_accent_slate)
 
         // "Default" (null) plus the eight curated accents
         val entries = mutableListOf<Triple<String?, String, Int>>()
-        entries.add(Triple(null, getString(R.string.channel_options_accent_default), slate))
-        accents.forEach { accent -> entries.add(Triple(accent.key, accent.label, accent.color)) }
+        entries.add(Triple(null, getString(R.string.channel_options_accent_default), Color.TRANSPARENT))
+        Design.channelAccents(context).forEach { accent ->
+            entries.add(Triple(accent.key, accent.label, accent.color))
+        }
 
         entries.forEach { (key, label, color) ->
             val isSelected = if (key == null) {
@@ -160,29 +188,71 @@ class ChannelOptionsSheet : BottomSheetDialogFragment() {
             } else {
                 subscription.accentColor?.equals(hexOf(color), ignoreCase = true) == true
             }
-            val swatch = View(context)
-            val size = Design.dp(context, 28)
-            val params = LinearLayout.LayoutParams(size, size)
-            params.marginEnd = Design.dp(context, 8)
-            swatch.layoutParams = params
-            swatch.background = GradientDrawable().apply {
+
+            // 48dp touch target holding a 28dp swatch and, when selected, a check overlay
+            val cell = FrameLayout(context)
+            cell.layoutParams = LinearLayout.LayoutParams(
+                Design.dp(context, 48),
+                Design.dp(context, 48)
+            )
+            cell.isClickable = true
+            cell.isFocusable = true
+            cell.background = selectableItemBackground(context)
+            cell.contentDescription = if (isSelected) {
+                "$label, ${getString(R.string.channel_options_option_selected_description)}"
+            } else {
+                label
+            }
+
+            val dot = View(context)
+            dot.layoutParams = FrameLayout.LayoutParams(
+                Design.dp(context, 28),
+                Design.dp(context, 28),
+                Gravity.CENTER
+            )
+            dot.background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
-                setColor(color)
-                when {
-                    isSelected -> setStroke(Design.dp(context, 2), Design.accentBright(context))
-                    key == null -> setStroke(Design.dp(context, 1), Design.border(context))
+                if (key == null) {
+                    // "Default" reads as "no accent": an empty ring, not a grey color
+                    setColor(Color.TRANSPARENT)
+                    setStroke(Design.dp(context, 1), Design.borderStrong(context))
+                } else {
+                    setColor(color)
                 }
             }
-            swatch.contentDescription = label
-            swatch.setOnClickListener {
+            cell.addView(dot)
+
+            if (isSelected) {
+                val check = ImageView(context)
+                check.setImageResource(R.drawable.settings_ic_check)
+                check.setColorFilter(
+                    if (key == null || isLight(color)) {
+                        ContextCompat.getColor(context, R.color.exec_on_accent_strong)
+                    } else {
+                        ContextCompat.getColor(context, R.color.exec_white)
+                    }
+                )
+                check.layoutParams = FrameLayout.LayoutParams(
+                    Design.dp(context, 16),
+                    Design.dp(context, 16),
+                    Gravity.CENTER
+                )
+                cell.addView(check)
+            }
+
+            cell.setOnClickListener {
                 val hex = if (key == null) null else hexOf(color)
                 update { it.copy(accentColor = hex) }
-                renderSwatches(subscription.copy(accentColor = hex))
+                renderSwatches(draft ?: return@setOnClickListener)
             }
-            swatches.addView(swatch)
+            swatches.addView(cell)
         }
     }
 
+    /**
+     * Every option is a real radio button in a 48dp row, so both the selected and the unselected
+     * state are always visible (H9).
+     */
     private fun renderOptionGroup(
         container: LinearLayout,
         options: List<Pair<Int, String>>,
@@ -194,72 +264,79 @@ class ChannelOptionsSheet : BottomSheetDialogFragment() {
         options.forEach { (value, label) ->
             val row = LinearLayout(context)
             row.orientation = LinearLayout.HORIZONTAL
-            row.gravity = android.view.Gravity.CENTER_VERTICAL
-            val horizontal = Design.dp(context, 4)
-            val vertical = Design.dp(context, 10)
-            row.setPadding(horizontal, vertical, horizontal, vertical)
+            row.gravity = Gravity.CENTER_VERTICAL
+            row.minimumHeight = Design.dp(context, 48)
+            row.setPadding(Design.dp(context, 4), 0, Design.dp(context, 4), 0)
             row.isClickable = true
             row.isFocusable = true
             row.background = selectableItemBackground(context)
 
-            val text = TextView(context)
-            text.text = label
-            text.textSize = 14f
-            text.setTextColor(Design.textPrimary(context))
-            val textParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-            row.addView(text, textParams)
+            val radio = MaterialRadioButton(context)
+            radio.text = label
+            radio.textSize = 14f
+            radio.setTextColor(Design.textPrimary(context))
+            // Explicit tint wins over the Material theme colors, so the unselected ring stays visible
+            radio.buttonTintList = radioTint(context)
+            radio.isChecked = value == selected
+            radio.setOnClickListener { onSelect(value) }
 
-            // Selected marker: quiet filled dot in the accent color
-            val dot = View(context)
-            val dotSize = Design.dp(context, 10)
-            val dotParams = LinearLayout.LayoutParams(dotSize, dotSize)
-            dotParams.marginStart = Design.dp(context, 8)
-            dot.layoutParams = dotParams
-            dot.background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(Design.accentBright(context))
-            }
-            dot.isVisible = value == selected
-            dot.contentDescription = getString(R.string.channel_options_option_selected_description)
-            row.addView(dot)
-
+            row.addView(
+                radio,
+                LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    Design.dp(context, 48)
+                )
+            )
             row.setOnClickListener { onSelect(value) }
             container.addView(row)
         }
     }
 
-    private fun saveDisplayName() {
-        if (!this::displayNameField.isInitialized) return
-        val current = subscription ?: return
-        val text = displayNameField.text?.toString()?.trim().orEmpty()
-        val newDisplayName = text.ifEmpty { null }
-        if (newDisplayName == current.displayName) return
-        update { it.copy(displayName = newDisplayName) }
-    }
+    private fun radioTint(context: Context): ColorStateList = ColorStateList(
+        arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
+        intArrayOf(Design.accent(context), Design.borderStrong(context))
+    )
 
-    private fun update(change: (Subscription) -> Subscription) {
-        val current = subscription ?: return
-        val updated = change(current)
-        if (updated == current) return
-        subscription = updated
-        lifecycleScope.launch(Dispatchers.IO) {
-            repository.updateSubscription(updated)
+    private fun save() {
+        val current = draft ?: return
+        val text = displayNameField.text?.toString()?.trim().orEmpty()
+        val updated = current.copy(displayName = text.ifEmpty { null })
+        draft = updated
+        displayNameField.clearFocus()
+        lifecycleScope.launch {
+            withContext(Dispatchers.IO) { repository.updateSubscription(updated) }
+            dismissAllowingStateLoss()
         }
     }
 
+    private fun update(change: (Subscription) -> Subscription) {
+        val current = draft ?: return
+        val updated = change(current)
+        if (updated == current) return
+        draft = updated
+    }
+
     private fun hexOf(color: Int): String = String.format("#%06X", 0xFFFFFF and color)
+
+    // Relative luminance of an opaque color, enough to pick a legible check overlay color
+    private fun isLight(color: Int): Boolean {
+        val r = Color.red(color) / 255.0
+        val g = Color.green(color) / 255.0
+        val b = Color.blue(color) / 255.0
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.4
+    }
 
     // Resolves ?android:attr/selectableItemBackground from the sheet theme
     private fun selectableItemBackground(context: Context): android.graphics.drawable.Drawable? {
         val typedValue = android.util.TypedValue()
         val resolved = context.theme.resolveAttribute(android.R.attr.selectableItemBackground, typedValue, true)
         if (!resolved) return null
-        return androidx.core.content.ContextCompat.getDrawable(context, typedValue.resourceId)
+        return ContextCompat.getDrawable(context, typedValue.resourceId)
     }
 
     private fun inputBackground(context: Context): GradientDrawable = GradientDrawable().apply {
         shape = GradientDrawable.RECTANGLE
-        cornerRadius = Design.dp(context, 10).toFloat()
+        cornerRadius = Design.dp(context, 12).toFloat()
         setColor(Design.surfaceNested(context))
         setStroke(Design.dp(context, 1), Design.border(context))
     }

@@ -6,6 +6,14 @@
     <string name="home_clear_all">Clear all</string>
     <string name="home_sos">SOS</string>
     <string name="home_sos_description">Urgent alert preview</string>
+    <string name="home_bell_description">Notification settings</string>
+    <string name="home_overflow_description">More options</string>
+
+    <!-- Clear all confirmation -->
+    <string name="home_clear_all_confirm_title">Clear all notifications?</string>
+    <string name="home_clear_all_confirm_message">Every notification in the inbox will be acknowledged. This cannot be undone.</string>
+    <string name="home_clear_all_confirm_cancel">Cancel</string>
+    <string name="home_clear_all_confirm_ok">Clear</string>
 
     <!-- Status pill -->
     <string name="home_status_description">Delivery status</string>
@@ -28,7 +36,10 @@
     <string name="home_pinned_takeover">Takeover</string>
 
     <!-- Grouped list -->
-    <string name="home_group_count">%1$d messages</string>
+    <plurals name="home_group_count">
+        <item quantity="one">%1$d message</item>
+        <item quantity="other">%1$d messages</item>
+    </plurals>
     <string name="home_row_meta">%1$s • P%2$d</string>
 
     <!-- Empty state -->

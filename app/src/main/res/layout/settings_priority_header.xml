@@ -43,10 +43,16 @@
             android:textSize="12sp" />
     </LinearLayout>
 
-    <com.google.android.material.materialswitch.MaterialSwitch
-        android:id="@+id/settings_row_switch"
+    <!-- 48dp touch target around the 52x32dp switch -->
+    <FrameLayout
         android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:minWidth="48dp"
-        android:minHeight="48dp" />
+        android:layout_height="48dp"
+        android:minWidth="48dp">
+
+        <com.google.android.material.materialswitch.MaterialSwitch
+            android:id="@+id/settings_row_switch"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center" />
+    </FrameLayout>
 </LinearLayout>

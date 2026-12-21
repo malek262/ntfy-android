@@ -5,15 +5,21 @@ import android.content.Context
 import android.content.DialogInterface
 import android.content.Intent
 import android.content.res.ColorStateList
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
-import android.text.util.Linkify
+import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
 import android.widget.Toast
+import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
+import androidx.core.view.updatePadding
 import androidx.fragment.app.FragmentManager
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.bottomsheet.BottomSheetBehavior
@@ -26,21 +32,21 @@ import io.heckel.ntfy.db.Action
 import io.heckel.ntfy.db.Notification
 import io.heckel.ntfy.db.Repository
 import io.heckel.ntfy.db.Subscription
-import io.heckel.ntfy.db.isMarkdown
 import io.heckel.ntfy.msg.DownloadManager
 import io.heckel.ntfy.msg.DownloadType
 import io.heckel.ntfy.msg.NotificationService
 import io.heckel.ntfy.util.Log
 import io.heckel.ntfy.util.MarkwonFactory
+import io.heckel.ntfy.util.MessagePreview
 import io.heckel.ntfy.util.copyToClipboard
 import io.heckel.ntfy.util.decodeMessage
 import io.heckel.ntfy.util.displayName
 import io.heckel.ntfy.util.formatActionLabel
 import io.heckel.ntfy.util.splitTags
+import io.heckel.ntfy.util.PRIORITY_MAX
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import me.saket.bettermovementmethod.BetterLinkMovementMethod
 
 /**
  * Full-message reader. Shows the complete, un-truncated message with channel name, exact
@@ -57,7 +63,9 @@ class MessageReaderSheet : BottomSheetDialogFragment() {
 
     private lateinit var priorityBar: View
     private lateinit var priorityPill: TextView
+    private lateinit var channelChip: View
     private lateinit var channelName: TextView
+    private lateinit var closeButton: View
     private lateinit var title: TextView
     private lateinit var timestamp: TextView
     private lateinit var tagsScroll: View
@@ -82,7 +90,9 @@ class MessageReaderSheet : BottomSheetDialogFragment() {
         val view = inflater.inflate(R.layout.sheet_message_reader, container, false)
         priorityBar = view.findViewById(R.id.reader_priority_bar)
         priorityPill = view.findViewById(R.id.reader_priority_pill)
+        channelChip = view.findViewById(R.id.reader_channel_chip)
         channelName = view.findViewById(R.id.reader_channel_name)
+        closeButton = view.findViewById(R.id.reader_close)
         title = view.findViewById(R.id.reader_title)
         timestamp = view.findViewById(R.id.reader_timestamp)
         tagsScroll = view.findViewById(R.id.reader_tags_scroll)
@@ -96,6 +106,16 @@ class MessageReaderSheet : BottomSheetDialogFragment() {
         shareButton = view.findViewById(R.id.reader_share)
         serverActionsScroll = view.findViewById(R.id.reader_server_actions_scroll)
         serverActions = view.findViewById(R.id.reader_server_actions)
+
+        closeButton.setOnClickListener { dismiss() }
+
+        // The action row must not sit flush against the system navigation bar
+        val basePadding = view.paddingBottom
+        ViewCompat.setOnApplyWindowInsetsListener(view) { v, insets ->
+            val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            v.updatePadding(bottom = basePadding + systemBars.bottom)
+            insets
+        }
         return view
     }
 
@@ -129,6 +149,22 @@ class MessageReaderSheet : BottomSheetDialogFragment() {
         val dialog = dialog as? BottomSheetDialog ?: return
         dialog.behavior.state = BottomSheetBehavior.STATE_EXPANDED
         dialog.behavior.skipCollapsed = true
+
+        val context = context ?: return
+        // The content behind the sheet must not stay readable: use the 60% sheet scrim token
+        val scrim = ContextCompat.getColor(context, R.color.exec_scrim_sheet)
+        dialog.window?.setDimAmount(Color.alpha(scrim) / 255f)
+
+        // 28dp top corners on the sheet surface
+        val sheet = dialog.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)
+        if (sheet != null) {
+            val radius = Design.dp(context, 28).toFloat()
+            sheet.background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadii = floatArrayOf(radius, radius, radius, radius, 0f, 0f, 0f, 0f)
+                setColor(Design.surface(context))
+            }
+        }
     }
 
     override fun onDismiss(dialog: DialogInterface) {
@@ -153,10 +189,14 @@ class MessageReaderSheet : BottomSheetDialogFragment() {
 
         priorityBar.background.setTint(Design.priorityColor(context, notification.priority))
         priorityPill.text = Design.priorityLabel(context, notification.priority)
-        priorityPill.setTextColor(Design.priorityColor(context, notification.priority))
-        channelName.text = subscription?.let { displayName(appBaseUrl, it) } ?: ""
-        channelName.isVisible = subscription != null
-        channelName.setOnClickListener {
+        stylePriorityPill(context, notification.priority)
+
+        val name = subscription?.let { displayName(appBaseUrl, it) } ?: ""
+        channelName.text = name
+        channelChip.isVisible = subscription != null
+        view?.findViewById<View>(R.id.reader_channel_overline)?.isVisible = subscription != null
+        channelChip.contentDescription = getString(R.string.exec_reader_open_channel_description, name)
+        channelChip.setOnClickListener {
             val sub = subscription ?: return@setOnClickListener
             val intent = Intent(context, DetailActivity::class.java)
             intent.putExtra(MainActivity.EXTRA_SUBSCRIPTION_ID, sub.id)
@@ -172,7 +212,8 @@ class MessageReaderSheet : BottomSheetDialogFragment() {
         title.isVisible = notification.title.isNotEmpty()
         timestamp.text = Design.formatExact(context, notification.timestamp)
 
-        val tagList = splitTags(notification.tags).take(MAX_TAGS)
+        // Single-character tags read as a close button and are dropped
+        val tagList = MessagePreview.visibleTags(splitTags(notification.tags)).take(MAX_TAGS)
         tagsScroll.isVisible = tagList.isNotEmpty()
         tags.removeAllViews()
         tagList.forEach { tag ->
@@ -180,26 +221,38 @@ class MessageReaderSheet : BottomSheetDialogFragment() {
             pill.text = tag
             pill.setTextColor(Design.textSecondary(context))
             pill.textSize = 12f
-            pill.setBackgroundResource(R.drawable.bg_exec_pill)
-            val padding = Design.dp(context, 10)
-            pill.setPadding(padding, Design.dp(context, 4), padding, Design.dp(context, 4))
-            val params = ViewGroup.MarginLayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            pill.gravity = Gravity.CENTER_VERTICAL
+            pill.setBackgroundResource(R.drawable.reader_bg_tag)
+            val padding = Design.dp(context, 8)
+            pill.setPadding(padding, 0, padding, 0)
+            val params = ViewGroup.MarginLayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                Design.dp(context, 32)
+            )
             params.marginEnd = Design.dp(context, 6)
             tags.addView(pill, params)
         }
 
+        // Always render through Markwon: the server does not reliably flag markdown, and raw
+        // `**` markers must never be visible.
         val body = decodeMessage(notification)
-        if (notification.isMarkdown()) {
-            message.autoLinkMask = 0
-            MarkwonFactory.createForMessage(context).setMarkdown(message, body)
-        } else {
-            message.autoLinkMask = Linkify.WEB_URLS
-            message.text = body
-            message.movementMethod = BetterLinkMovementMethod.getInstance()
-        }
+        message.autoLinkMask = 0
+        MarkwonFactory.createForMessage(context).setMarkdown(message, body)
 
         bindAttachment(notification)
         bindActions(notification)
+    }
+
+    // Urgent: danger text on the plain surface with a 1dp urgent border (never red on a red tint)
+    private fun stylePriorityPill(context: Context, priority: Int) {
+        val urgent = priority >= PRIORITY_MAX
+        priorityPill.background = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = Design.dp(context, 8).toFloat()
+            setColor(if (urgent) Design.surface(context) else Design.surfaceHighest(context))
+            setStroke(Design.dp(context, 1), if (urgent) Design.priorityColor(context, PRIORITY_MAX) else Design.border(context))
+        }
+        priorityPill.setTextColor(if (urgent) Design.danger(context) else Design.textSecondary(context))
     }
 
     private fun bindAttachment(notification: Notification) {
@@ -273,7 +326,8 @@ class MessageReaderSheet : BottomSheetDialogFragment() {
             button.isAllCaps = false
             button.setTextColor(Design.textPrimary(context))
             button.strokeColor = ColorStateList.valueOf(Design.border(context))
-            button.cornerRadius = Design.dp(context, 10)
+            button.cornerRadius = Design.dp(context, 12)
+            button.minHeight = Design.dp(context, 48)
             button.setOnClickListener { runServerAction(context, notification, action) }
             val params = ViewGroup.MarginLayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
             params.marginEnd = Design.dp(context, 8)

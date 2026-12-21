@@ -16,9 +16,11 @@ import android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM
 import android.text.Editable
 import android.text.TextWatcher
 import android.text.method.LinkMovementMethod
+import android.view.LayoutInflater
 import android.view.Menu
 import android.view.MenuItem
 import android.view.View
+import android.view.ViewGroup
 import android.widget.Button
 import android.widget.EditText
 import android.widget.ImageView
@@ -28,6 +30,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
+import androidx.appcompat.widget.PopupMenu
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.core.text.HtmlCompat
@@ -36,6 +39,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.core.view.updatePadding
 import androidx.core.view.isVisible
+import androidx.core.widget.NestedScrollView
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -47,6 +51,7 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import com.google.android.material.appbar.AppBarLayout
 import com.google.android.material.button.MaterialButton
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import io.heckel.ntfy.BuildConfig
 import io.heckel.ntfy.R
 import io.heckel.ntfy.app.Application
@@ -67,6 +72,7 @@ import io.heckel.ntfy.msg.Poller
 import io.heckel.ntfy.service.SubscriberService
 import io.heckel.ntfy.service.SubscriberServiceManager
 import io.heckel.ntfy.util.Log
+import io.heckel.ntfy.util.MessagePreview
 import io.heckel.ntfy.util.PRIORITY_HIGH
 import io.heckel.ntfy.util.PRIORITY_MAX
 import io.heckel.ntfy.util.SUBSCRIPTION_ICONS
@@ -129,11 +135,27 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
     private lateinit var navInbox: View
     private lateinit var navUrgent: View
     private lateinit var navBehavior: View
+    private lateinit var homeScroll: NestedScrollView
+    private lateinit var homeContent: View
+    private lateinit var bellButton: ImageView
+    private lateinit var overflowButton: View
+    private lateinit var fixedTabs: ViewGroup
+    private lateinit var fixedTabAll: View
+    private lateinit var fixedTabImportant: View
+    private lateinit var tabsFade: View
+    private lateinit var tabsChevron: View
 
     // Inbox state
     private var currentFilter: HomeFilter = HomeFilter.All
     private var searchQuery: String = ""
     private var pinnedNotification: Notification? = null
+    private var fabExpanded = true
+    private var connectionErrorVisible = false
+
+    /** Bottom navigation follows the destination, not the selected tab. */
+    private enum class NavDestination { INBOX, URGENT, BEHAVIOR }
+    private var navDestination = NavDestination.INBOX
+    private var lastHomeDestination = NavDestination.INBOX
 
     // Other stuff
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
@@ -179,14 +201,35 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
         WindowInsetsControllerCompat(window, window.decorView).isAppearanceLightStatusBars =
             Colors.shouldUseLightStatusBar(dynamicColors, darkMode)
 
-        // Header: logo tile, status pill, "Clear all" and "SOS"
-        findViewById<View>(R.id.home_logo).background = HomeShapes.rounded(this, 12, Design.accent(this))
+        // The toolbar row is not shown on Home; its menu is reached through the header overflow.
+        // The page therefore has to consume the status bar inset itself.
+        val homeRoot = findViewById<View>(R.id.home_root)
+        ViewCompat.setOnApplyWindowInsetsListener(homeRoot) { v, insets ->
+            val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            v.updatePadding(top = systemBars.top)
+            insets
+        }
+
+        // Header: logo tile, status pill, SOS, bell and overflow
+        findViewById<View>(R.id.home_logo).background = HomeShapes.rounded(
+            this,
+            12,
+            ContextCompat.getColor(this, R.color.exec_accent_tint)
+        )
         findViewById<View>(R.id.home_status_pill).background = HomeShapes.statusPillBackground(this)
         statusDot = findViewById(R.id.home_status_dot)
         statusDot.background = HomeShapes.dot()
         statusLabel = findViewById(R.id.home_status_label)
-        findViewById<View>(R.id.home_clear_all).setOnClickListener { onAcknowledgeAllClick() }
-        findViewById<View>(R.id.home_sos).setOnClickListener { openUrgentPreview() }
+        findViewById<View>(R.id.home_sos).apply {
+            background = HomeShapes.tonalDangerBackground(this@MainActivity)
+            setOnClickListener { openUrgentPreview() }
+        }
+        bellButton = findViewById(R.id.home_bell)
+        bellButton.setOnClickListener {
+            onNotificationSettingsClick(enable = repository.getGlobalMutedUntil() != 0L)
+        }
+        overflowButton = findViewById(R.id.home_overflow)
+        overflowButton.setOnClickListener { showHomeOverflowMenu(it) }
 
         // Search field
         searchInput = findViewById(R.id.home_search_input)
@@ -208,17 +251,24 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
             renderActiveFeed()
         }
 
-        // Channel tabs
+        // Channel tabs: "All" and "Important" are pinned, only the channel tabs scroll
         tabsList = findViewById(R.id.home_tabs_list)
         tabsList.layoutManager = LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
         tabsList.isNestedScrollingEnabled = false
-        tabAdapter = HomeTabAdapter { tab -> selectFilter(tab.filter) }
+        tabAdapter = HomeTabAdapter { tab -> onTabClick(tab) }
         tabsList.adapter = tabAdapter
+        fixedTabs = findViewById(R.id.home_tabs_fixed)
+        fixedTabAll = LayoutInflater.from(this).inflate(R.layout.item_home_tab, fixedTabs, false)
+        fixedTabImportant = LayoutInflater.from(this).inflate(R.layout.item_home_tab, fixedTabs, false)
+        fixedTabs.addView(fixedTabAll)
+        fixedTabs.addView(fixedTabImportant)
+        tabsFade = findViewById(R.id.home_tabs_fade)
+        tabsChevron = findViewById(R.id.home_tabs_chevron)
 
         // Pinned urgent card
         pinnedCard = findViewById(R.id.home_pinned_card)
         pinnedCard.background = HomeShapes.pinnedCardBackground(this)
-        pinnedCard.foreground = HomeShapes.ripple(this, 16)
+        pinnedCard.foreground = HomeShapes.ripple(this, 12)
         findViewById<View>(R.id.home_pinned_dot).apply {
             background = HomeShapes.dot()
             backgroundTintList = ColorStateList.valueOf(
@@ -229,12 +279,6 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
         pinnedTimestamp = findViewById(R.id.home_pinned_timestamp)
         pinnedTitle = findViewById(R.id.home_pinned_title)
         pinnedBody = findViewById(R.id.home_pinned_body)
-        val pinnedOn = ContextCompat.getColor(this, R.color.exec_priority_urgent_on)
-        val pinnedOnDimmed = HomeShapes.withAlpha(pinnedOn, 0.9f)
-        pinnedMeta.setTextColor(pinnedOnDimmed)
-        pinnedTimestamp.setTextColor(pinnedOnDimmed)
-        pinnedBody.setTextColor(pinnedOnDimmed)
-        pinnedTitle.setTextColor(pinnedOn)
         pinnedCard.setOnClickListener {
             pinnedNotification?.let { notification -> MessageReaderSheet.show(supportFragmentManager, notification.id) }
         }
@@ -265,6 +309,14 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
         fab.setOnClickListener {
             onSubscribeButtonClick()
         }
+        setFabExpanded(true)
+
+        // The last row has to stay readable and tappable above the bottom nav and the FAB
+        homeScroll = findViewById(R.id.home_scroll)
+        homeContent = findViewById(R.id.home_content)
+        homeScroll.setOnScrollChangeListener { _, _, scrollY, _, _ ->
+            setFabExpanded(scrollY <= Design.dp(this, 8))
+        }
 
         // Bottom navigation
         bottomNav = findViewById(R.id.home_bottom_nav)
@@ -273,12 +325,29 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
             v.updatePadding(bottom = systemBars.bottom)
             insets
         }
+        bottomNav.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            homeContent.updatePadding(
+                bottom = bottomNav.height + Design.dp(this, FAB_HEIGHT_DP) + Design.dp(this, CONTENT_CLEARANCE_DP)
+            )
+        }
         navInbox = findViewById(R.id.home_nav_inbox)
         navUrgent = findViewById(R.id.home_nav_urgent)
         navBehavior = findViewById(R.id.home_nav_behavior)
-        navInbox.setOnClickListener { selectFilter(HomeFilter.All) }
-        navUrgent.setOnClickListener { selectFilter(HomeFilter.Important) }
-        navBehavior.setOnClickListener { startActivity(Intent(this, BehaviorSettingsActivity::class.java)) }
+        navInbox.setOnClickListener {
+            navDestination = NavDestination.INBOX
+            lastHomeDestination = NavDestination.INBOX
+            selectFilter(HomeFilter.All)
+        }
+        navUrgent.setOnClickListener {
+            navDestination = NavDestination.URGENT
+            lastHomeDestination = NavDestination.URGENT
+            selectFilter(HomeFilter.Important)
+        }
+        navBehavior.setOnClickListener {
+            navDestination = NavDestination.BEHAVIOR
+            updateBottomNav()
+            startActivity(Intent(this, BehaviorSettingsActivity::class.java))
+        }
         updateBottomNav()
 
         // Swipe to refresh
@@ -480,6 +549,11 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
 
     override fun onResume() {
         super.onResume()
+        // Coming back from the Behavior screen restores the previous Home destination
+        if (navDestination == NavDestination.BEHAVIOR) {
+            navDestination = lastHomeDestination
+        }
+        updateBottomNav()
         showHideNotificationMenuItems()
         connectionDetails = repository.getConnectionDetails()
         showHideConnectionErrorMenuItem(connectionDetails)
@@ -661,18 +735,20 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
     }
 
     private fun showHideNotificationMenuItems() {
-        if (!this::menu.isInitialized) {
-            return
-        }
         val mutedUntilSeconds = repository.getGlobalMutedUntil()
         runOnUiThread {
+            updateBellButton(mutedUntilSeconds)
+
+            if (!this::menu.isInitialized) {
+                return@runOnUiThread
+            }
             // Show/hide menu items based on build config
             val rateAppItem = menu.findItem(R.id.main_menu_rate)
             val docsItem = menu.findItem(R.id.main_menu_docs)
             val reportBugItem = menu.findItem(R.id.main_menu_report_bug)
-            rateAppItem.isVisible = BuildConfig.RATE_APP_AVAILABLE
-            docsItem.isVisible = BuildConfig.PAYMENT_LINKS_AVAILABLE // Google Payments Policy, see https://github.com/binwiederhier/ntfy/issues/1463
-            reportBugItem.isVisible = BuildConfig.PAYMENT_LINKS_AVAILABLE // Google Payments Policy, see https://github.com/binwiederhier/ntfy/issues/1463
+            rateAppItem?.isVisible = BuildConfig.RATE_APP_AVAILABLE
+            docsItem?.isVisible = BuildConfig.PAYMENT_LINKS_AVAILABLE // Google Payments Policy, see https://github.com/binwiederhier/ntfy/issues/1463
+            reportBugItem?.isVisible = BuildConfig.PAYMENT_LINKS_AVAILABLE // Google Payments Policy, see https://github.com/binwiederhier/ntfy/issues/1463
 
             // Pause notification icons
             val notificationsEnabledItem = menu.findItem(R.id.main_menu_notifications_enabled)
@@ -688,13 +764,28 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
         }
     }
 
+    /** Header bell: the notification status that used to live in the toolbar. */
+    private fun updateBellButton(mutedUntilSeconds: Long) {
+        if (!this::bellButton.isInitialized) {
+            return
+        }
+        bellButton.setImageResource(
+            when {
+                mutedUntilSeconds == 0L -> R.drawable.ic_notifications_white_24dp
+                mutedUntilSeconds == 1L -> R.drawable.ic_notifications_off_white_outline_24dp
+                else -> R.drawable.ic_notifications_off_time_white_outline_24dp
+            }
+        )
+    }
+
     private fun showHideConnectionErrorMenuItem(details: Map<String, io.heckel.ntfy.db.ConnectionDetails>) {
+        val hasErrors = details.values.any { it.hasError() }
+        connectionErrorVisible = hasErrors
         if (!this::menu.isInitialized) {
             return
         }
         runOnUiThread {
             val connectionErrorItem = menu.findItem(R.id.main_menu_connection_error)
-            val hasErrors = details.values.any { it.hasError() }
             connectionErrorItem?.isVisible = hasErrors
         }
     }
@@ -741,6 +832,10 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
                         Intent(Intent.ACTION_VIEW, "https://play.google.com/store/apps/details?id=$packageName".toUri())
                     )
                 }
+                true
+            }
+            R.id.main_menu_clear_all -> {
+                onClearAllClick()
                 true
             }
             R.id.main_menu_docs -> {
@@ -872,14 +967,34 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
         updateBottomNav()
     }
 
+    /**
+     * A tab in the strip only changes the filter. The destination stays put, except that leaving
+     * the Important filter while on the Urgent destination falls back to the inbox.
+     */
+    private fun onTabClick(tab: HomeTab) {
+        if (navDestination == NavDestination.URGENT && tab.filter !is HomeFilter.Important) {
+            navDestination = NavDestination.INBOX
+            lastHomeDestination = NavDestination.INBOX
+        }
+        selectFilter(tab.filter)
+    }
+
     private fun updateBottomNav() {
         if (!this::navInbox.isInitialized) {
             return
         }
-        val urgentActive = currentFilter is HomeFilter.Important
-        applyNavItem(R.id.home_nav_inbox_pill, R.id.home_nav_inbox_icon, R.id.home_nav_inbox_label, !urgentActive)
-        applyNavItem(R.id.home_nav_urgent_pill, R.id.home_nav_urgent_icon, R.id.home_nav_urgent_label, urgentActive)
-        applyNavItem(R.id.home_nav_behavior_pill, R.id.home_nav_behavior_icon, R.id.home_nav_behavior_label, false)
+        applyNavItem(
+            R.id.home_nav_inbox_pill, R.id.home_nav_inbox_icon, R.id.home_nav_inbox_label,
+            navDestination == NavDestination.INBOX
+        )
+        applyNavItem(
+            R.id.home_nav_urgent_pill, R.id.home_nav_urgent_icon, R.id.home_nav_urgent_label,
+            navDestination == NavDestination.URGENT
+        )
+        applyNavItem(
+            R.id.home_nav_behavior_pill, R.id.home_nav_behavior_icon, R.id.home_nav_behavior_label,
+            navDestination == NavDestination.BEHAVIOR
+        )
     }
 
     private fun applyNavItem(pillId: Int, iconId: Int, labelId: Int, active: Boolean) {
@@ -896,41 +1011,51 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
         // Snoozed notifications are hidden until they come back
         val now = System.currentTimeMillis() / 1000
         val active = activeNotifications.filter { it.snoozedUntil <= now }
-        val tabs = mutableListOf<HomeTab>()
-        tabs.add(
+
+        // Pinned, non-scrolling leading tabs
+        HomeTabBinder.bind(
+            fixedTabAll,
             HomeTab(
                 HomeFilter.All,
                 getString(R.string.home_tab_all),
                 active.size,
                 important = false,
                 selected = currentFilter is HomeFilter.All
-            )
+            ),
+            ::onTabClick
         )
-        tabs.add(
+        HomeTabBinder.bind(
+            fixedTabImportant,
             HomeTab(
                 HomeFilter.Important,
                 getString(R.string.home_tab_important),
                 active.count { it.priority >= PRIORITY_HIGH },
                 important = true,
                 selected = currentFilter is HomeFilter.Important
-            )
+            ),
+            ::onTabClick
         )
-        subscriptions.forEach { subscription ->
-            tabs.add(
-                HomeTab(
-                    HomeFilter.Channel(subscription.id),
-                    displayName(appBaseUrl, subscription),
-                    subscription.newCount,
-                    important = false,
-                    selected = currentFilter == HomeFilter.Channel(subscription.id)
-                )
+
+        // Scrolling channel tabs
+        val channelTabs = subscriptions.map { subscription ->
+            HomeTab(
+                HomeFilter.Channel(subscription.id),
+                displayName(appBaseUrl, subscription),
+                subscription.newCount,
+                important = false,
+                selected = currentFilter == HomeFilter.Channel(subscription.id)
             )
         }
         if (scrollSelectedIntoView) {
-            tabAdapter.submitList(tabs) { scrollSelectedTabIntoView(tabs) }
+            tabAdapter.submitList(channelTabs) { scrollSelectedTabIntoView(channelTabs) }
         } else {
-            tabAdapter.submitList(tabs)
+            tabAdapter.submitList(channelTabs)
         }
+
+        // The fade and the chevron only make sense when there is something to scroll to
+        val hasChannels = channelTabs.isNotEmpty()
+        tabsFade.isVisible = hasChannels
+        tabsChevron.isVisible = hasChannels
     }
 
     private fun scrollSelectedTabIntoView(tabs: List<HomeTab>) {
@@ -993,10 +1118,14 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
     private fun bindPinnedCard(notification: Notification, channelName: String) {
         pinnedMeta.text = getString(R.string.home_pinned_meta, channelName)
         pinnedTimestamp.text = Design.formatTimestamp(this, notification.timestamp)
-        val hasTitle = notification.title.isNotEmpty()
-        pinnedTitle.isVisible = hasTitle
-        pinnedTitle.text = notification.title
-        pinnedBody.text = decodeMessage(notification)
+        // Previews must never leak markdown markers
+        val decoded = decodeMessage(notification)
+        val cardTitle = MessagePreview.titleFor(notification.title, decoded, channelName)
+        pinnedTitle.isVisible = cardTitle != null
+        pinnedTitle.text = cardTitle.orEmpty()
+        val preview = MessagePreview.bodyFor(notification.title, decoded, channelName)
+        pinnedBody.isVisible = preview.isNotEmpty()
+        pinnedBody.text = preview
     }
 
     private fun matchesFilter(notification: Notification): Boolean = when (val filter = currentFilter) {
@@ -1049,6 +1178,50 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
             withContext(Dispatchers.Main) {
                 Toast.makeText(this@MainActivity, getString(R.string.home_acknowledged_all_toast), Toast.LENGTH_SHORT).show()
             }
+        }
+    }
+
+    /** Overflow menu of the Home header: the same items as the (hidden) toolbar menu. */
+    private fun showHomeOverflowMenu(anchor: View) {
+        val popup = PopupMenu(this, anchor)
+        popup.menuInflater.inflate(R.menu.menu_main_action_bar, popup.menu)
+        val popupMenu = popup.menu
+        // The header bell button carries the notification status instead of these three items
+        popupMenu.removeItem(R.id.main_menu_notifications_enabled)
+        popupMenu.removeItem(R.id.main_menu_notifications_disabled_until)
+        popupMenu.removeItem(R.id.main_menu_notifications_disabled_forever)
+        popupMenu.findItem(R.id.main_menu_connection_error)?.isVisible = connectionErrorVisible
+        popupMenu.findItem(R.id.main_menu_rate)?.isVisible = BuildConfig.RATE_APP_AVAILABLE
+        popupMenu.findItem(R.id.main_menu_docs)?.isVisible = BuildConfig.PAYMENT_LINKS_AVAILABLE
+        popupMenu.findItem(R.id.main_menu_report_bug)?.isVisible = BuildConfig.PAYMENT_LINKS_AVAILABLE
+        popup.setOnMenuItemClickListener { item -> onOptionsItemSelected(item) }
+        popup.show()
+    }
+
+    private fun onClearAllClick() {
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.home_clear_all_confirm_title)
+            .setMessage(R.string.home_clear_all_confirm_message)
+            .setNegativeButton(R.string.home_clear_all_confirm_cancel, null)
+            .setPositiveButton(R.string.home_clear_all_confirm_ok) { _, _ -> onAcknowledgeAllClick() }
+            .show()
+    }
+
+    /** Extended FAB at the top of the list, 56dp icon-only FAB once the list scrolls down. */
+    private fun setFabExpanded(expanded: Boolean) {
+        if (fabExpanded == expanded) {
+            return
+        }
+        fabExpanded = expanded
+        if (expanded) {
+            fab.text = getString(R.string.home_fab_subscribe)
+            fab.iconPadding = Design.dp(this, 8)
+            fab.setPadding(Design.dp(this, 20), 0, Design.dp(this, 20), 0)
+        } else {
+            fab.text = ""
+            fab.iconPadding = 0
+            val side = (Design.dp(this, FAB_HEIGHT_DP) - Design.dp(this, FAB_ICON_DP)) / 2
+            fab.setPadding(side, 0, side, 0)
         }
     }
 
@@ -1159,6 +1332,11 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
         const val EXTRA_TEST = "io.heckel.ntfy.EXTRA_TEST"
         const val ANIMATION_DURATION = 80L
         const val ONE_DAY_MILLIS = 86400000L
+
+        // Home layout metrics (dp)
+        private const val FAB_HEIGHT_DP = 56
+        private const val FAB_ICON_DP = 22
+        private const val CONTENT_CLEARANCE_DP = 32
 
         // As per documentation: The minimum repeat interval that can be defined is 15 minutes
         // (same as the JobScheduler API), but in practice 15 doesn't work. Using 16 here.

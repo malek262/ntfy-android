@@ -44,6 +44,10 @@
     <string name="settings_behavior_chip_dnd">DND Bypass</string>
     <string name="settings_behavior_chip_unrestricted">Unrestricted</string>
     <string name="settings_behavior_chip_not_ready">!</string>
+    <!-- Permission chip states: granted shows a check, missing shows a warning icon plus a "Grant" affordance -->
+    <string name="settings_behavior_chip_granted">Granted</string>
+    <string name="settings_behavior_chip_grant">Grant</string>
+    <string name="settings_behavior_chip_description">%1$s, %2$s</string>
 
     <!-- Alert behavior screen: global override -->
     <string name="settings_behavior_section_global">Global override</string>

@@ -9,11 +9,14 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
 import android.graphics.Bitmap
+import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import android.util.TypedValue
+import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -43,6 +46,8 @@ import io.heckel.ntfy.msg.NotificationService
 import io.heckel.ntfy.msg.NotificationService.Companion.ACTION_COPY
 import io.heckel.ntfy.msg.NotificationService.Companion.ACTION_VIEW
 import io.heckel.ntfy.util.Log
+import io.heckel.ntfy.util.MessagePreview
+import io.heckel.ntfy.util.PRIORITY_MAX
 import io.heckel.ntfy.util.canOpenAttachment
 import io.heckel.ntfy.util.copyToClipboard
 import io.heckel.ntfy.util.decodeMessage
@@ -68,6 +73,7 @@ import kotlinx.coroutines.launch
 sealed class DetailItem {
     data class DateSeparator(val label: String) : DetailItem()
     data class Card(val notification: Notification) : DetailItem()
+    data class Footer(val label: String) : DetailItem()
 }
 
 /**
@@ -88,9 +94,13 @@ class DetailAdapter(
     // here: a manual notify would race with the diff that submitList() is about to dispatch.
     var activeTab: Boolean = true
 
+    // Channel display name, used by MessagePreview to drop channel echoes from the previews
+    var channelName: String = ""
+
     override fun getItemViewType(position: Int): Int = when (getItem(position)) {
         is DetailItem.DateSeparator -> VIEW_TYPE_SEPARATOR
         is DetailItem.Card -> VIEW_TYPE_CARD
+        is DetailItem.Footer -> VIEW_TYPE_FOOTER
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
@@ -99,6 +109,18 @@ class DetailAdapter(
             VIEW_TYPE_SEPARATOR -> SeparatorViewHolder(
                 inflater.inflate(R.layout.item_channel_date_separator, parent, false)
             )
+            VIEW_TYPE_FOOTER -> FooterViewHolder(TextView(parent.context).apply {
+                layoutParams = RecyclerView.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                )
+                gravity = Gravity.CENTER
+                val vertical = Design.dp(context, 20)
+                setPadding(0, vertical, 0, vertical)
+                textSize = 13f
+                setTextColor(Design.textMetadata(context))
+                maxLines = 1
+            })
             else -> CardViewHolder(
                 activity,
                 lifecycleScope,
@@ -114,7 +136,8 @@ class DetailAdapter(
     override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
         when (val item = getItem(position)) {
             is DetailItem.DateSeparator -> (holder as SeparatorViewHolder).bind(item)
-            is DetailItem.Card -> (holder as CardViewHolder).bind(item.notification, activeTab)
+            is DetailItem.Footer -> (holder as FooterViewHolder).bind(item)
+            is DetailItem.Card -> (holder as CardViewHolder).bind(item.notification, activeTab, channelName)
         }
     }
 
@@ -140,6 +163,13 @@ class DetailAdapter(
 
         fun bind(item: DetailItem.DateSeparator) {
             labelView.text = item.label
+        }
+    }
+
+    /* Centred end-of-list line under the last card (Active tab). */
+    class FooterViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
+        fun bind(item: DetailItem.Footer) {
+            (itemView as TextView).text = item.label
         }
     }
 
@@ -174,14 +204,15 @@ class DetailAdapter(
         private val copyView: TextView = itemView.findViewById(R.id.channel_card_copy)
         private val snoozeView: TextView = itemView.findViewById(R.id.channel_card_snooze)
 
-        fun bind(notification: Notification, activeTab: Boolean) {
+        fun bind(notification: Notification, activeTab: Boolean, channelName: String) {
             this.notification = notification
 
             val context = itemView.context
             val compact = repository.getCardDensity() == Repository.CARD_DENSITY_COMPACT
+            val urgent = notification.priority >= PRIORITY_MAX
 
-            // Card chrome: surface + 1dp border + 14dp radius; selected rows get an accent stroke
-            rootView.background = cardBackground(context, selected.contains(notification.id))
+            // Card chrome: 12dp radius; urgent rows get the surface-high + urgent tint treatment
+            rootView.background = cardBackground(context, selected.contains(notification.id), urgent)
             val padding = Design.dp(context, if (compact) 10 else 12)
             contentView.setPadding(padding, padding, padding, padding)
             (itemView.layoutParams as? RecyclerView.LayoutParams)?.let { params ->
@@ -189,23 +220,35 @@ class DetailAdapter(
                 itemView.layoutParams = params
             }
 
+            // 4dp leading rail on urgent rows, 3dp otherwise
+            accentView.layoutParams = accentView.layoutParams.apply {
+                width = Design.dp(context, if (urgent) 4 else 3)
+            }
             accentView.background = bar(Design.priorityColor(context, notification.priority))
 
-            titleView.isVisible = notification.title.isNotEmpty()
-            titleView.text = notification.title
+            // Previews never leak markdown markers and follow the same template on every card
+            val decoded = decodeMessage(notification)
+            val rowTitle = MessagePreview.titleFor(notification.title, decoded, channelName)
+            titleView.isVisible = rowTitle != null
+            titleView.text = rowTitle.orEmpty()
 
             timestampView.text = Design.formatTimestamp(context, notification.timestamp)
 
-            // Priority label (Urgent/High only) shares the first row with the timestamp
+            // Priority label (Urgent/High only) shares the first row with the timestamp and
+            // carries the level, like Home does ("URGENT P5")
             val showPriority = notification.priority >= PRIORITY_LABEL_THRESHOLD
             priorityView.isVisible = showPriority
             if (showPriority) {
-                priorityView.text = Design.priorityLabel(context, notification.priority)
+                priorityView.text = context.getString(
+                    R.string.exec_priority_level_format,
+                    Design.priorityLabel(context, notification.priority),
+                    notification.priority
+                )
                 priorityView.setTextColor(Design.priorityColor(context, notification.priority))
             }
 
             messageView.maxLines = if (compact) 3 else 5
-            messageView.text = decodeMessage(notification)
+            messageView.text = MessagePreview.bodyFor(notification.title, decoded, channelName)
             updateReadFullVisibility()
             // The layout only exists after the first measure pass; ignore the callback if the
             // holder was rebound to another notification in the meantime
@@ -229,6 +272,8 @@ class DetailAdapter(
             val showQuickActions = activeTab && repository.getCardQuickActions()
             quickActionsView.isVisible = showQuickActions
             acknowledgeView.background = acknowledgePillBackground(context)
+            copyView.background = secondaryPillBackground(context)
+            snoozeView.background = secondaryPillBackground(context)
             if (showQuickActions) {
                 acknowledgeView.setOnClickListener {
                     lifecycleScope.launch(Dispatchers.IO) {
@@ -262,20 +307,21 @@ class DetailAdapter(
 
         private fun renderPills(context: Context, notification: Notification) {
             tagsView.removeAllViews()
-            val tags = splitTags(notification.tags).take(MAX_TAG_PILLS)
+            // Tags shorter than two characters read as a close button and are dropped
+            val tags = MessagePreview.visibleTags(splitTags(notification.tags)).take(MAX_TAG_PILLS)
 
             tags.forEach { tag ->
                 val pill = TextView(context)
                 pill.text = tag
-                pill.textSize = 11f
+                pill.textSize = 12f
+                pill.gravity = Gravity.CENTER_VERTICAL
                 pill.setTextColor(Design.textSecondary(context))
-                pill.setBackgroundResource(R.drawable.bg_exec_pill)
+                pill.setBackgroundResource(R.drawable.channel_bg_tag)
                 val horizontal = Design.dp(context, 8)
-                val vertical = Design.dp(context, 2)
-                pill.setPadding(horizontal, vertical, horizontal, vertical)
+                pill.setPadding(horizontal, 0, horizontal, 0)
                 val params = LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT
+                    Design.dp(context, 32)
                 )
                 params.marginEnd = Design.dp(context, 4)
                 pill.layoutParams = params
@@ -285,30 +331,51 @@ class DetailAdapter(
             pillsView.isVisible = tags.isNotEmpty()
         }
 
-        private fun cardBackground(context: Context, isSelected: Boolean): GradientDrawable =
-            GradientDrawable().apply {
+        // 12dp radius; urgent rows use surface-high plus the 12% red tint overlay
+        private fun cardBackground(context: Context, isSelected: Boolean, urgent: Boolean): Drawable {
+            val base = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
-                cornerRadius = Design.dp(context, 14).toFloat()
-                setColor(Design.surface(context))
+                cornerRadius = Design.dp(context, 12).toFloat()
+                setColor(if (urgent) Design.surfaceHigh(context) else Design.surface(context))
                 setStroke(
                     if (isSelected) selectedStrokeWidth(context) else Design.dp(context, 1),
                     if (isSelected) Design.accentBright(context) else Design.border(context)
                 )
             }
+            if (!urgent) {
+                return base
+            }
+            val overlay = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = Design.dp(context, 12).toFloat()
+                setColor(ContextCompat.getColor(context, R.color.exec_urgent_tint))
+            }
+            return LayerDrawable(arrayOf(base, overlay))
+        }
 
         private fun nestedBoxBackground(context: Context): GradientDrawable =
             GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
-                cornerRadius = Design.dp(context, 10).toFloat()
+                cornerRadius = Design.dp(context, 12).toFloat()
                 setColor(Design.surfaceNested(context))
                 setStroke(Design.dp(context, 1), Design.border(context))
             }
 
+        // Primary action: filled accent, 12dp radius, text in exec_on_accent_strong
         private fun acknowledgePillBackground(context: Context): GradientDrawable =
             GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
-                cornerRadius = Design.dp(context, 100).toFloat()
+                cornerRadius = Design.dp(context, 12).toFloat()
                 setColor(Design.accent(context))
+            }
+
+        // Secondary action: surface-highest fill with a 1dp border, 12dp radius
+        private fun secondaryPillBackground(context: Context): GradientDrawable =
+            GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = Design.dp(context, 12).toFloat()
+                setColor(Design.surfaceHighest(context))
+                setStroke(Design.dp(context, 1), Design.border(context))
             }
 
         // 1.5dp stroke for the selected (action mode) state
@@ -660,6 +727,8 @@ class DetailAdapter(
                     oldItem.label == newItem.label
                 oldItem is DetailItem.Card && newItem is DetailItem.Card ->
                     oldItem.notification.id == newItem.notification.id
+                oldItem is DetailItem.Footer && newItem is DetailItem.Footer ->
+                    oldItem.label == newItem.label
                 else -> false
             }
         }
@@ -675,6 +744,7 @@ class DetailAdapter(
         const val IMAGE_PREVIEW_MAX_BYTES = 5 * 1024 * 1024 // Too large images crash the app with "Canvas: trying to draw too large(233280000bytes) bitmap."
         private const val VIEW_TYPE_SEPARATOR = 0
         private const val VIEW_TYPE_CARD = 1
+        private const val VIEW_TYPE_FOOTER = 2
         private const val MAX_TAG_PILLS = 4
         private const val PRIORITY_LABEL_THRESHOLD = 4
         private const val SNOOZE_MINUTES = 15
