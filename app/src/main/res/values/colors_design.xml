@@ -54,5 +54,17 @@
 
     <!-- Translucent fills -->
     <color name="exec_scrim">#B3000000</color>
+    <color name="exec_scrim_sheet">#99000000</color>
     <color name="exec_pill_background">#1E201F</color>
+
+    <!-- Review round 1: contrast-safe pairs and tints -->
+    <!-- Text on a filled exec_accent button: 6.7:1 against #10B981 -->
+    <color name="exec_on_accent_strong">#00201A</color>
+    <color name="exec_white">#FFFFFF</color>
+    <!-- 12% emerald over exec_surface_high, for quiet accent tiles -->
+    <color name="exec_accent_tint">#253B34</color>
+    <!-- 12% urgent red over exec_surface_high, for the pinned urgent card -->
+    <color name="exec_urgent_tint">#3A2726</color>
+    <!-- 30% urgent red over exec_surface_high, for tonal destructive icon buttons -->
+    <color name="exec_error_tint">#5E2928</color>
 </resources>
