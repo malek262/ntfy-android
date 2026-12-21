@@ -21,6 +21,8 @@ adb shell settings put global transition_animation_scale 0 >/dev/null 2>&1 || tr
 adb shell settings put global animator_duration_scale 0 >/dev/null 2>&1 || true
 adb shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
 adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
+# The takeover uses immersive mode; suppress the one-off system cling so it stays out of the capture.
+adb shell settings put secure immersive_mode_confirmations confirmed >/dev/null 2>&1 || true
 adb logcat -c >/dev/null 2>&1 || true
 
 dump_logs() {
@@ -91,6 +93,7 @@ shot 09-behavior-priority-rules 2
 
 echo "== Urgent full-screen alert"
 start alert
+$UI tap-text "GOT IT" || true
 shot 10-fullscreen-alert 3
 
 adb logcat -d -t 1500 >"$LOGS/logcat-final.txt" 2>&1 || true
