@@ -22,6 +22,8 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.fragment.app.FragmentManager
 import androidx.lifecycle.lifecycleScope
+import com.google.android.material.bottomsheet.BottomSheetBehavior
+import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
 import com.google.android.material.radiobutton.MaterialRadioButton
 import io.heckel.ntfy.R
@@ -73,6 +75,18 @@ class ChannelOptionsSheet : BottomSheetDialogFragment() {
             window.attributes = window.attributes?.apply { dimAmount = dim }
         }
         return dialog
+    }
+
+    override fun onStart() {
+        super.onStart()
+        // The sheet body scrolls; the action bar stays pinned. Cap the sheet at 90% of the screen
+        // so a long option list can never push Cancel/Save off the bottom edge.
+        val dialog = dialog as? BottomSheetDialog ?: return
+        val sheet = dialog.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet) ?: return
+        BottomSheetBehavior.from(sheet).apply {
+            maxHeight = (resources.displayMetrics.heightPixels * 0.9).toInt()
+            state = BottomSheetBehavior.STATE_EXPANDED
+        }
     }
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {

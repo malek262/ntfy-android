@@ -56,6 +56,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: ntfy-android-screenshots
-          path: artifacts/screenshots/*.png
+          path: |
+            artifacts/screenshots/*.png
+            artifacts/logs/*.txt
           if-no-files-found: warn
           retention-days: 14
