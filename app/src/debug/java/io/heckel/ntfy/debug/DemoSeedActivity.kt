@@ -252,9 +252,9 @@ class DemoSeedActivity : Activity() {
         const val SCREEN_ALERT = "alert"
 
         const val BASE_URL = "https://ntfy.sh"
-        const val TOPIC_URGENT = "opencode-import"
-        const val TOPIC_LONG = "opencode-notveryimportint16_HshDH"
-        const val TOPIC_NORMAL = "opencode-normalGsfggwrGjg"
+        const val TOPIC_URGENT = "demo-urgent-alerts-7f3k"
+        const val TOPIC_LONG = "demo-notveryimportant-long-16HshDH"
+        const val TOPIC_NORMAL = "demo-normal-stream-2x9"
 
         const val ID_URGENT = 1001L
         const val ID_LONG = 1002L

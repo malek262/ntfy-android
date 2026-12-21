@@ -58,7 +58,7 @@ shot 01-home-all 3
 $UI tap-text "Important" || dump_logs home-important
 shot 02-home-important 2
 
-$UI tap-contains "opencode-notvery" || dump_logs home-channel
+$UI tap-contains "demo-notvery" || dump_logs home-channel
 shot 03-home-channel-tab 2
 
 echo "== Message reader"
@@ -82,7 +82,7 @@ sleep 1
 
 echo "== Behavior"
 start behavior
-$UI wait-text "Android permissions" || dump_logs behavior
+$UI wait-text "ANDROID PERMISSIONS" || dump_logs behavior
 shot 08-behavior 3
 $UI scroll 900 || true
 shot 09-behavior-priority-rules 2
