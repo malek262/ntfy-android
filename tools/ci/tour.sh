@@ -61,12 +61,6 @@ shot 02-home-important 2
 $UI tap-id-contains home_tab_label "demo-urgent" || dump_logs home-channel
 shot 03-home-channel-tab 2
 
-echo "== Message reader"
-$UI tap-id home_row_meta || adb shell input tap 540 900
-shot 04-message-reader 3
-adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
-sleep 1
-
 echo "== Channel screen"
 start detail
 $UI wait-text "History" || dump_logs channel
@@ -77,6 +71,14 @@ shot 06-channel-history 2
 
 $UI tap-text "Customize" || dump_logs channel-options
 shot 07-channel-options 3
+adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
+sleep 1
+
+echo "== Message reader"
+start home
+$UI wait-id home_search_input || dump_logs home-reader
+$UI tap-id home_row_meta || adb shell input tap 540 900
+shot 04-message-reader 3
 adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
 sleep 1
 

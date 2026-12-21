@@ -127,6 +127,33 @@ class DemoSeedActivity : Activity() {
                 tags = "rotating_light,x"
             ),
             notification(
+                id = "demo-urgent-high-today",
+                subscriptionId = ID_URGENT,
+                timestamp = now - 300,
+                title = TOPIC_URGENT,
+                message = """
+                    **العنوان:** $TOPIC_URGENT
+                    **الأولوية:** 4
+                    **الحالة:** إعادة تشغيل الخدمة بعد التحديث
+                """.trimIndent(),
+                priority = 4,
+                tags = "white_check_mark"
+            ),
+            notification(
+                id = "demo-urgent-normal-today",
+                subscriptionId = ID_URGENT,
+                timestamp = now - 900,
+                title = TOPIC_URGENT,
+                message = """
+                    **العنوان:** $TOPIC_URGENT
+                    **الأولوية:** 3
+                    **المدة:** 12 د
+                """.trimIndent(),
+                priority = 3,
+                tags = "rotating_light",
+                read = true
+            ),
+            notification(
                 id = "demo-high-today",
                 subscriptionId = ID_LONG,
                 timestamp = now - 600,
