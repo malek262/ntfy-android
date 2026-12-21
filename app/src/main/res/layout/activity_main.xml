@@ -20,7 +20,6 @@
         android:id="@+id/home_root"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:layout_marginBottom="16dp"
         app:layout_behavior="@string/appbar_scrolling_view_behavior">
 
         <com.google.android.material.card.MaterialCardView
@@ -467,14 +466,16 @@
                         <LinearLayout
                                 android:id="@+id/home_status_pill"
                                 android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
+                                android:layout_height="48dp"
                                 android:layout_marginStart="10dp"
+                                android:background="?android:attr/selectableItemBackgroundBorderless"
+                                android:clickable="true"
+                                android:contentDescription="@string/home_bell_description"
+                                android:focusable="true"
                                 android:gravity="center_vertical"
                                 android:orientation="horizontal"
-                                android:paddingStart="8dp"
-                                android:paddingTop="4dp"
-                                android:paddingEnd="10dp"
-                                android:paddingBottom="4dp">
+                                android:paddingStart="12dp"
+                                android:paddingEnd="12dp">
 
                             <View
                                     android:id="@+id/home_status_dot"
@@ -491,6 +492,16 @@
                                     android:textColor="@color/exec_text_secondary"
                                     android:textSize="11sp" />
 
+                            <!-- Notification status lives on the connection pill, not in a second bell -->
+                            <ImageView
+                                    android:id="@+id/home_status_bell"
+                                    android:layout_width="16dp"
+                                    android:layout_height="16dp"
+                                    android:layout_marginStart="8dp"
+                                    android:contentDescription="@null"
+                                    android:src="@drawable/ic_notifications_white_24dp"
+                                    app:tint="@color/exec_text_secondary" />
+
                         </LinearLayout>
 
                         <Space
@@ -498,26 +509,23 @@
                                 android:layout_height="1dp"
                                 android:layout_weight="1" />
 
-                        <!-- SOS: tonal icon button; the background is set in code -->
-                        <androidx.appcompat.widget.AppCompatImageButton
+                        <!-- SOS: labelled tonal control; the background is set in code -->
+                        <androidx.appcompat.widget.AppCompatTextView
                                 android:id="@+id/home_sos"
-                                android:layout_width="48dp"
+                                android:layout_width="wrap_content"
                                 android:layout_height="48dp"
                                 android:layout_marginStart="4dp"
+                                android:clickable="true"
                                 android:contentDescription="@string/home_sos_description"
-                                android:scaleType="centerInside"
-                                android:src="@drawable/home_ic_notifications_active"
-                                app:tint="@color/exec_danger" />
-
-                        <androidx.appcompat.widget.AppCompatImageButton
-                                android:id="@+id/home_bell"
-                                android:layout_width="48dp"
-                                android:layout_height="48dp"
-                                android:background="?attr/selectableItemBackgroundBorderless"
-                                android:contentDescription="@string/home_bell_description"
-                                android:scaleType="centerInside"
-                                android:src="@drawable/ic_notifications_white_24dp"
-                                app:tint="@color/exec_text_secondary" />
+                                android:focusable="true"
+                                android:fontFamily="@font/inter_semibold"
+                                android:gravity="center"
+                                android:minWidth="48dp"
+                                android:paddingStart="12dp"
+                                android:paddingEnd="12dp"
+                                android:text="@string/home_sos"
+                                android:textColor="@color/exec_danger"
+                                android:textSize="14sp" />
 
                         <androidx.appcompat.widget.AppCompatImageButton
                                 android:id="@+id/home_overflow"
@@ -627,11 +635,6 @@
 
                     </LinearLayout>
 
-                    <View
-                            android:layout_width="match_parent"
-                            android:layout_height="1dp"
-                            android:background="@color/exec_border" />
-
                     <!-- Pinned urgent notification -->
                     <include layout="@layout/home_pinned_card" />
 
@@ -655,10 +658,18 @@
                             android:paddingBottom="24dp"
                             android:visibility="gone">
 
+                        <ImageView
+                                android:layout_width="40dp"
+                                android:layout_height="40dp"
+                                android:contentDescription="@null"
+                                android:src="@drawable/home_ic_inbox"
+                                app:tint="@color/exec_text_metadata" />
+
                         <TextView
                                 android:id="@+id/home_empty_title"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
+                                android:layout_marginTop="12dp"
                                 android:fontFamily="@font/space_grotesk_semibold"
                                 android:gravity="center_horizontal"
                                 android:text="@string/home_empty_title"
@@ -672,11 +683,28 @@
                                 android:layout_marginTop="4dp"
                                 android:fontFamily="@font/inter_regular"
                                 android:gravity="center_horizontal"
+                                android:paddingStart="24dp"
+                                android:paddingEnd="24dp"
                                 android:text="@string/home_empty_subtitle"
                                 android:textColor="@color/exec_text_secondary"
                                 android:textSize="14sp" />
 
                     </LinearLayout>
+
+                    <!-- Quiet end-of-list line -->
+                    <TextView
+                            android:id="@+id/home_footer"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:fontFamily="@font/inter_regular"
+                            android:gravity="center_horizontal"
+                            android:paddingTop="8dp"
+                            android:paddingBottom="8dp"
+                            android:text="@string/home_footer_caught_up"
+                            android:textColor="@color/exec_text_metadata"
+                            android:textSize="12sp"
+                            android:visibility="gone" />
 
                 </LinearLayout>
             </androidx.core.widget.NestedScrollView>

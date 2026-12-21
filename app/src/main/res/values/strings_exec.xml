@@ -42,4 +42,12 @@
     <string name="exec_channel_end_of_day">That\'s everything for today</string>
     <string name="exec_priority_level_format">%1$s P%2$d</string>
     <string name="exec_channel_search_description">Search history</string>
+
+    <!-- Review round 2: channel screen -->
+    <string name="exec_channel_history_empty_title">No history yet</string>
+    <string name="exec_channel_history_empty_subtitle">Messages you acknowledge appear here</string>
+    <string name="exec_channel_load_older">Load older</string>
+    <string name="exec_channel_card_acknowledge_description">Acknowledge message</string>
+    <string name="exec_channel_card_copy_description">Copy message</string>
+    <string name="exec_channel_card_snooze_description">Snooze for 15 minutes</string>
 </resources>

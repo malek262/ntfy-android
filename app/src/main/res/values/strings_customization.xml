@@ -19,7 +19,7 @@
     <string name="settings_customization_auto_clear">Auto-clear on open</string>
     <string name="settings_customization_auto_clear_description">Move a message to History after you open and read it. When off, messages stay in Active until you tap Acknowledge.</string>
     <string name="settings_customization_quick_actions">Quick action buttons on cards</string>
-    <string name="settings_customization_quick_actions_description">Show Acknowledge, Copy and Snooze directly on notification cards</string>
+    <string name="settings_customization_quick_actions_description">Show Acknowledge, Copy and Snooze on channel cards. The pinned urgent card and the message reader keep their own actions.</string>
 
     <string name="settings_customization_card_density">Card density</string>
     <string name="settings_customization_density_comfortable">Comfortable</string>
@@ -35,11 +35,18 @@
     <string name="settings_behavior_title">Alert behavior</string>
     <string name="settings_behavior_subtitle">Android wake &amp; takeover</string>
     <string name="settings_behavior_back_description">Back</string>
-    <string name="settings_behavior_test_p5">Test P5</string>
+
+    <!-- P5 preview: a secondary, confirmed action inside the "Priority rules" card (H15, L12) -->
+    <string name="settings_behavior_preview_action">Preview the takeover</string>
+    <string name="settings_behavior_preview_subtitle">Opens the full-screen alert with a sample urgent message</string>
+    <string name="settings_behavior_preview_confirm_title">Preview the takeover?</string>
+    <string name="settings_behavior_preview_confirm_message">The full-screen alert opens with a sample P5 message. Nothing is sent and no setting changes.</string>
+    <string name="settings_behavior_preview_confirm_positive">Preview</string>
+    <string name="settings_behavior_preview_confirm_negative">Cancel</string>
 
     <!-- Alert behavior screen: Android permissions -->
     <string name="settings_behavior_section_permissions">Android permissions</string>
-    <string name="settings_behavior_permissions_ready">%1$d/3 READY</string>
+    <string name="settings_behavior_permissions_ready">%1$d of 3 granted</string>
     <string name="settings_behavior_chip_overlay">Overlay</string>
     <string name="settings_behavior_chip_dnd">DND Bypass</string>
     <string name="settings_behavior_chip_unrestricted">Unrestricted</string>
@@ -47,15 +54,17 @@
     <!-- Permission chip states: granted shows a check, missing shows a warning icon plus a "Grant" affordance -->
     <string name="settings_behavior_chip_granted">Granted</string>
     <string name="settings_behavior_chip_grant">Grant</string>
+    <string name="settings_behavior_chip_missing">Not granted</string>
     <string name="settings_behavior_chip_description">%1$s, %2$s</string>
 
     <!-- Alert behavior screen: global override -->
     <string name="settings_behavior_section_global">Global override</string>
     <string name="settings_behavior_dnd_title">Override Do Not Disturb</string>
     <string name="settings_behavior_dnd_subtitle">Ring P5 alerts even in silent mode</string>
-    <string name="settings_behavior_siren_title">Siren &amp; Vibration</string>
-    <string name="settings_behavior_siren_subtitle_on">Critical Loop • Strong Pulse</string>
-    <string name="settings_behavior_siren_subtitle_off">Single alert</string>
+    <!-- Scoped to P5 so it cannot be read as a global sound/vibration switch (M12) -->
+    <string name="settings_behavior_siren_title">P5 siren &amp; vibration</string>
+    <string name="settings_behavior_siren_subtitle_on">Critical loop • Strong pulse • P5 only</string>
+    <string name="settings_behavior_siren_subtitle_off">Single alert • P5 only</string>
 
     <!-- Alert behavior screen: priority rules -->
     <string name="settings_behavior_section_priority">Priority rules (P5 → P2)</string>

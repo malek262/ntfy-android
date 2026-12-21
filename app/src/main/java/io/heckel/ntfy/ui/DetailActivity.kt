@@ -68,7 +68,7 @@ import com.google.android.material.textfield.TextInputEditText
 import android.widget.ImageButton
 import com.google.android.material.color.MaterialColors
 
-class DetailActivity : AppCompatActivity(), NotificationFragment.NotificationSettingsListener, PublishFragment.PublishListener {
+class DetailActivity : AppCompatActivity(), NotificationFragment.NotificationSettingsListener, PublishFragment.PublishListener, ChannelOptionsSheet.UnsubscribeHost {
     private val viewModel by viewModels<DetailViewModel> {
         DetailViewModelFactory((application as Application).repository)
     }
@@ -92,6 +92,7 @@ class DetailActivity : AppCompatActivity(), NotificationFragment.NotificationSet
     private lateinit var mainListContainer: SwipeRefreshLayout
     private lateinit var menu: Menu
     private lateinit var fab: FloatingActionButton
+    private lateinit var composerContainer: View
     private lateinit var messageBar: View
     private lateinit var messageBarText: TextInputEditText
     private lateinit var messageBarPublishButton: FloatingActionButton
@@ -102,6 +103,7 @@ class DetailActivity : AppCompatActivity(), NotificationFragment.NotificationSet
 
     // Channel header (Active/History switcher + Customize) and History search field
     private lateinit var switcherContainer: View
+    private lateinit var channelTitleView: TextView
     private lateinit var tabActiveView: TextView
     private lateinit var tabHistoryView: TextView
     private lateinit var customizeButton: TextView
@@ -115,6 +117,7 @@ class DetailActivity : AppCompatActivity(), NotificationFragment.NotificationSet
     private var activeNotifications: List<Notification> = emptyList()
     private var historyNotifications: List<Notification> = emptyList()
     private var historyLoaded = false
+    private var historyLimit = HISTORY_PAGE_SIZE
     private var cardPrefsSignature = 0
     private var listSystemBottom: Int = 0
 
@@ -179,6 +182,9 @@ class DetailActivity : AppCompatActivity(), NotificationFragment.NotificationSet
         toolbar.overflowIcon?.setTint(toolbarTextColor)
         toolbar.collapseIcon = collapseIcon
         setSupportActionBar(toolbar)
+        // The full channel name is rendered in the channel header (20sp, two lines, ellipsis);
+        // the app bar keeps the back arrow and the overflow only.
+        supportActionBar?.setDisplayShowTitleEnabled(false)
         
         // Set system status bar appearance
         WindowInsetsControllerCompat(window, window.decorView).isAppearanceLightStatusBars =
@@ -314,7 +320,7 @@ class DetailActivity : AppCompatActivity(), NotificationFragment.NotificationSet
         val onNotificationClick = { n: Notification -> onNotificationClick(n) }
         val onNotificationLongClick = { n: Notification -> onNotificationLongClick(n) }
 
-        adapter = DetailAdapter(this, lifecycleScope, repository, onNotificationClick, onNotificationLongClick)
+        adapter = DetailAdapter(this, lifecycleScope, repository, onNotificationClick, onNotificationLongClick, onLoadOlder = { loadOlderHistory() })
         adapter.channelName = subscriptionDisplayName
         mainList = findViewById(R.id.detail_notification_list)
         mainList.layoutManager = androidx.recyclerview.widget.LinearLayoutManager(this)
@@ -431,6 +437,7 @@ class DetailActivity : AppCompatActivity(), NotificationFragment.NotificationSet
 
     private fun setupChannelHeader() {
         switcherContainer = findViewById(R.id.detail_channel_switcher)
+        channelTitleView = findViewById(R.id.detail_channel_title)
         tabActiveView = findViewById(R.id.detail_channel_tab_active)
         tabHistoryView = findViewById(R.id.detail_channel_tab_history)
         customizeButton = findViewById(R.id.detail_channel_customize)
@@ -438,8 +445,10 @@ class DetailActivity : AppCompatActivity(), NotificationFragment.NotificationSet
         searchField = findViewById(R.id.detail_channel_search)
         searchClearButton = findViewById(R.id.detail_channel_search_clear)
 
-        // Segmented container: nested surface, 1dp border, fully rounded, 4dp padding; the
-        // segments themselves are 40dp inside a 48dp control
+        channelTitleView.text = subscriptionDisplayName
+
+        // Segmented container: nested surface, 1dp border, fully rounded; the three segments are
+        // 48dp tall, so every peer of the track is a real 48dp touch target
         switcherContainer.background = GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
             cornerRadius = Design.dp(this@DetailActivity, 100).toFloat()
@@ -449,11 +458,9 @@ class DetailActivity : AppCompatActivity(), NotificationFragment.NotificationSet
         tabActiveView.setOnClickListener { showTab(history = false) }
         tabHistoryView.setOnClickListener { showTab(history = true) }
 
-        customizeButton.background = GradientDrawable().apply {
-            shape = GradientDrawable.RECTANGLE
-            cornerRadius = Design.dp(this@DetailActivity, 100).toFloat()
-            setStroke(Design.dp(this@DetailActivity, 1), Design.border(this@DetailActivity))
-        }
+        // "Customize" is the third segment of the same track, never a detached pill
+        customizeButton.background = null
+        customizeButton.setTextColor(Design.textSecondary(this))
         customizeButton.setOnClickListener {
             ChannelOptionsSheet.show(supportFragmentManager, subscriptionId)
         }
@@ -500,6 +507,8 @@ class DetailActivity : AppCompatActivity(), NotificationFragment.NotificationSet
         }
 
         updateActiveTabLabel()
+        // The composer is an Active-tab control: an archive view never sends messages
+        updateComposerVisibility()
         // Wait for the first history emission instead of flashing the empty state
         if (!history || historyLoaded) {
             renderCurrentTab()
@@ -531,9 +540,9 @@ class DetailActivity : AppCompatActivity(), NotificationFragment.NotificationSet
             mainListContainer.visibility = View.GONE
             noEntriesView.visibility = View.VISIBLE
             if (showingHistory) {
-                emptyTitleView.text = getString(R.string.channel_history_empty_title)
+                emptyTitleView.text = getString(R.string.exec_channel_history_empty_title)
                 emptySubtitleView.text = getString(
-                    if (viewModel.hasSearchQuery()) R.string.detail_no_search_results else R.string.channel_history_empty_subtitle
+                    if (viewModel.hasSearchQuery()) R.string.detail_no_search_results else R.string.exec_channel_history_empty_subtitle
                 )
             } else {
                 emptyTitleView.text = getString(R.string.channel_active_empty_title)
@@ -548,8 +557,10 @@ class DetailActivity : AppCompatActivity(), NotificationFragment.NotificationSet
     // Notification cards with a date separator row whenever the day changes
     private fun buildItems(notifications: List<Notification>): List<DetailItem> {
         val items = mutableListOf<DetailItem>()
+        // History is paged so the list stays cheap; the rest is one tap away on the footer
+        val visible = if (showingHistory) notifications.take(historyLimit) else notifications
         var lastLabel: String? = null
-        notifications.forEach { notification ->
+        visible.forEach { notification ->
             val label = Design.dayLabel(this, notification.timestamp)
             if (label != lastLabel) {
                 items.add(DetailItem.DateSeparator(label))
@@ -557,11 +568,20 @@ class DetailActivity : AppCompatActivity(), NotificationFragment.NotificationSet
             }
             items.add(DetailItem.Card(notification))
         }
-        // Active tab only: a quiet end-of-list line, so the tab does not look 60% empty
-        if (!showingHistory && items.isNotEmpty()) {
+        if (showingHistory) {
+            if (notifications.size > visible.size) {
+                items.add(DetailItem.LoadMore(getString(R.string.exec_channel_load_older)))
+            }
+        } else if (items.isNotEmpty()) {
+            // Active tab only: a quiet end-of-list line, so the tab does not look 60% empty
             items.add(DetailItem.Footer(getString(R.string.exec_channel_end_of_day)))
         }
         return items
+    }
+
+    private fun loadOlderHistory() {
+        historyLimit += HISTORY_PAGE_SIZE
+        renderCurrentTab()
     }
 
     private fun showHideAcknowledgeAllMenuItem() {
@@ -600,38 +620,58 @@ class DetailActivity : AppCompatActivity(), NotificationFragment.NotificationSet
             ColorStateList.valueOf(ContextCompat.getColor(this, R.color.exec_on_accent_strong))
     }
 
-    // The composer lives in the bottom bar of the layout; the list gets bottom content padding of
-    // composer height + 16dp so the newest card at the bottom stays fully readable.
+    // The list never ends under the composer: bottom padding = composer height + 24dp, so the
+    // end-of-list line scrolls clear of the bar and its scrim.
     private fun applyComposerPadding() {
-        if (!this::mainList.isInitialized || !this::messageBar.isInitialized) {
+        if (!this::mainList.isInitialized || !this::composerContainer.isInitialized) {
             return
         }
-        val composerHeight = if (messageBar.isVisible) messageBar.height else 0
-        val bottom = composerHeight + Design.dp(this, 16) + listSystemBottom
+        val composerHeight = if (composerContainer.isVisible) composerContainer.height else 0
+        val bottom = composerHeight + Design.dp(this, 24) + listSystemBottom
         if (mainList.paddingBottom != bottom) {
             mainList.updatePadding(bottom = bottom)
         }
     }
 
+    // The composer (or the FAB) only exists on the Active tab
+    private fun updateComposerVisibility() {
+        if (!this::composerContainer.isInitialized || !this::fab.isInitialized) {
+            return
+        }
+        val messageBarEnabled = repository.getMessageBarEnabled()
+        val active = !showingHistory
+        composerContainer.isVisible = active && messageBarEnabled
+        fab.isVisible = active && !messageBarEnabled
+        applyComposerPadding()
+    }
+
     private fun setupPublishUI() {
         fab = findViewById(R.id.detail_fab)
+        composerContainer = findViewById(R.id.detail_composer_container)
         messageBar = findViewById(R.id.detail_message_bar)
         messageBarText = messageBar.findViewById(R.id.message_bar_text)
         messageBarPublishButton = messageBar.findViewById(R.id.message_bar_publish_button)
         messageBarExpandButton = messageBar.findViewById(R.id.message_bar_expand_button)
         styleMessageBar()
 
-        // Message bar enabled: Show message bar, hide FAB
-        if (repository.getMessageBarEnabled()) {
-            fab.visibility = View.GONE
-            messageBar.visibility = View.VISIBLE
-            messageBar.addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom ->
-                if (bottom - top != oldBottom - oldTop) {
-                    applyComposerPadding()
-                }
+        composerContainer.addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom ->
+            if (bottom - top != oldBottom - oldTop) {
+                applyComposerPadding()
             }
-            applyComposerPadding()
+        }
 
+        // Handle window insets for navigation bar and keyboard
+        val contentLayout = findViewById<View>(R.id.detail_content_layout)
+        ViewCompat.setOnApplyWindowInsetsListener(contentLayout) { view, insets ->
+            val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
+            // Use the larger of navigation bar or keyboard height
+            val bottomPadding = maxOf(systemBars.bottom, ime.bottom)
+            view.setPadding(view.paddingLeft, view.paddingTop, view.paddingRight, bottomPadding)
+            insets
+        }
+
+        if (repository.getMessageBarEnabled()) {
             // Send button click
             messageBarPublishButton.setOnClickListener {
                 publishMessage(messageBarText.text.toString()) // Allow publishing empty messages
@@ -641,23 +681,7 @@ class DetailActivity : AppCompatActivity(), NotificationFragment.NotificationSet
             messageBarExpandButton.setOnClickListener {
                 openPublishDialog(messageBarText.text.toString())
             }
-
-            // Handle window insets for navigation bar and keyboard
-            val contentLayout = findViewById<View>(R.id.detail_content_layout)
-            ViewCompat.setOnApplyWindowInsetsListener(contentLayout) { view, insets ->
-                val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-                val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
-                // Use the larger of navigation bar or keyboard height
-                val bottomPadding = maxOf(systemBars.bottom, ime.bottom)
-                view.setPadding(view.paddingLeft, view.paddingTop, view.paddingRight, bottomPadding)
-                insets
-            }
         } else {
-            // Show FAB, hide message bar
-            fab.visibility = View.VISIBLE
-            messageBar.visibility = View.GONE
-            applyComposerPadding()
-
             fab.setOnClickListener {
                 openPublishDialog("")
             }
@@ -671,6 +695,8 @@ class DetailActivity : AppCompatActivity(), NotificationFragment.NotificationSet
                 insets
             }
         }
+
+        updateComposerVisibility()
     }
 
     private fun openPublishDialog(initialMessage: String) {
@@ -1045,6 +1071,9 @@ class DetailActivity : AppCompatActivity(), NotificationFragment.NotificationSet
     private fun updateTitle(subscriptionDisplayName: String) {
         runOnUiThread {
             title = subscriptionDisplayName
+            if (this::channelTitleView.isInitialized) {
+                channelTitleView.text = subscriptionDisplayName
+            }
         }
     }
 
@@ -1103,6 +1132,22 @@ class DetailActivity : AppCompatActivity(), NotificationFragment.NotificationSet
                 .dangerButton()
         }
         dialog.show()
+    }
+
+    /**
+     * The channel options sheet confirmed its destructive "Unsubscribe". The screen owns the side
+     * effects: the subscription is removed, the messenger topic is dropped for the app's own
+     * server, and the activity closes instead of staying open on a deleted channel.
+     */
+    override fun onChannelOptionsUnsubscribe(subscription: Subscription) {
+        Log.d(TAG, "Unsubscribing from ${topicShortUrl(subscription.baseUrl, subscription.topic)} (channel options)")
+        GlobalScope.launch(Dispatchers.IO) {
+            repository.removeSubscription(subscription)
+            if (subscription.baseUrl == appBaseUrl) {
+                messenger.unsubscribe(subscription.topic)
+            }
+        }
+        finish()
     }
 
     private fun onNotificationClick(notification: Notification) {
@@ -1188,5 +1233,6 @@ class DetailActivity : AppCompatActivity(), NotificationFragment.NotificationSet
         const val EXTRA_SUBSCRIPTION_TOPIC = "topic"
         const val EXTRA_SUBSCRIPTION_DISPLAY_NAME = "displayName"
         const val EXTRA_OPEN_HISTORY = "openHistory"
+        private const val HISTORY_PAGE_SIZE = 50
     }
 }

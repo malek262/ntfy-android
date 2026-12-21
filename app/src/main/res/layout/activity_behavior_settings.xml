@@ -6,7 +6,9 @@
     android:background="@color/exec_background"
     android:orientation="vertical">
 
-    <!-- Header: Behavior is a bottom-nav destination, so there is no back arrow (H11). -->
+    <!-- Header: Behavior is a bottom-nav destination, so there is no back arrow (H11).
+         The P5 preview is not an app-bar action: it lives in the "Priority rules" card as a
+         secondary, confirmed action (H15, L12). -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -39,40 +41,6 @@
                 android:textColor="@color/exec_text_secondary"
                 android:textSize="12sp" />
         </LinearLayout>
-
-        <!-- Filled accent action: exec_on_accent_strong on exec_accent = 6.7:1 (H4) -->
-        <LinearLayout
-            android:id="@+id/settings_test_button"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="8dp"
-            android:background="@drawable/settings_bg_button_accent"
-            android:clickable="true"
-            android:focusable="true"
-            android:gravity="center_vertical"
-            android:minWidth="48dp"
-            android:minHeight="48dp"
-            android:orientation="horizontal"
-            android:paddingStart="14dp"
-            android:paddingEnd="14dp">
-
-            <ImageView
-                android:layout_width="16dp"
-                android:layout_height="16dp"
-                android:contentDescription="@null"
-                android:scaleType="fitCenter"
-                android:src="@drawable/settings_ic_play_arrow"
-                app:tint="@color/exec_on_accent_strong" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="6dp"
-                android:fontFamily="@font/inter_semibold"
-                android:text="@string/settings_behavior_test_p5"
-                android:textColor="@color/exec_on_accent_strong"
-                android:textSize="13sp" />
-        </LinearLayout>
     </LinearLayout>
 
     <View
@@ -80,23 +48,44 @@
         android:layout_height="1dp"
         android:background="@color/exec_border" />
 
-    <ScrollView
+    <!-- Scrolling body. The two 8dp scrims sit on top of the scroll viewport so content fades
+         under the header (M13) and above the bottom navigation (C3, L13) instead of being cut. -->
+    <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="1"
-        android:fillViewport="true"
-        android:scrollbars="none">
+        android:layout_weight="1">
 
-        <LinearLayout
-            android:id="@+id/settings_content"
+        <ScrollView
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:paddingStart="16dp"
-            android:paddingEnd="16dp"
-            android:paddingTop="4dp"
-            android:paddingBottom="16dp" />
-    </ScrollView>
+            android:layout_height="match_parent"
+            android:fillViewport="true"
+            android:scrollbars="none">
+
+            <LinearLayout
+                android:id="@+id/settings_content"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:paddingStart="16dp"
+                android:paddingEnd="16dp"
+                android:paddingTop="4dp"
+                android:paddingBottom="16dp" />
+        </ScrollView>
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="8dp"
+            android:layout_gravity="top"
+            android:background="@drawable/settings_bg_scrim_top"
+            android:importantForAccessibility="no" />
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="8dp"
+            android:layout_gravity="bottom"
+            android:background="@drawable/settings_bg_scrim_bottom"
+            android:importantForAccessibility="no" />
+    </FrameLayout>
 
     <!-- Bottom navigation -->
     <LinearLayout

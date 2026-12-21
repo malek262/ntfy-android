@@ -9,6 +9,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
 import android.graphics.Bitmap
+import android.graphics.Color
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.LayerDrawable
@@ -21,6 +22,7 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
+import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.PopupMenu
 import android.widget.TextView
@@ -62,6 +64,7 @@ import io.heckel.ntfy.util.mimeTypeToIconResource
 import io.heckel.ntfy.util.readBitmapFromUriOrNull
 import io.heckel.ntfy.util.splitTags
 import io.heckel.ntfy.util.supportedImage
+import io.heckel.ntfy.util.toEmoji
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.GlobalScope
@@ -74,6 +77,77 @@ sealed class DetailItem {
     data class DateSeparator(val label: String) : DetailItem()
     data class Card(val notification: Notification) : DetailItem()
     data class Footer(val label: String) : DetailItem()
+    data class LoadMore(val label: String) : DetailItem()
+}
+
+/**
+ * The two shared chips of the channel screen and the reader: one priority badge (28dp, 8dp radius,
+ * 12% tint of the priority role plus a 1dp outline in the role colour) and one tag chip. Every
+ * surface must build them through here so a message looks identical wherever it appears.
+ */
+internal object ChannelBadgeKit {
+    const val BADGE_HEIGHT_DP = 28
+    const val BADGE_RADIUS_DP = 8
+    private const val TINT_RATIO = 0.12f
+
+    /** 12% of [overlay] blended over [base]. */
+    fun tintOver(base: Int, overlay: Int, ratio: Float = TINT_RATIO): Int = Color.rgb(
+        (Color.red(base) * (1f - ratio) + Color.red(overlay) * ratio).toInt(),
+        (Color.green(base) * (1f - ratio) + Color.green(overlay) * ratio).toInt(),
+        (Color.blue(base) * (1f - ratio) + Color.blue(overlay) * ratio).toInt()
+    )
+
+    /** Applies the canonical priority badge to [view]; the label is "Urgent P5", "Default P3", … */
+    fun bindPriorityBadge(view: TextView, priority: Int) {
+        val context = view.context
+        val role = Design.priorityColor(context, priority)
+        view.text = context.getString(
+            R.string.exec_priority_level_format,
+            Design.priorityLabel(context, priority),
+            priority
+        )
+        view.setTextColor(role)
+        view.textSize = 12f
+        view.gravity = Gravity.CENTER_VERTICAL
+        view.setPadding(Design.dp(context, 8), 0, Design.dp(context, 8), 0)
+        view.background = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = Design.dp(context, BADGE_RADIUS_DP).toFloat()
+            setColor(tintOver(Design.surface(context), role))
+            setStroke(Design.dp(context, 1), role)
+        }
+    }
+
+    /** "white_check_mark" becomes "✅ White check mark"; unknown tags keep their readable form. */
+    fun humaniseTag(tag: String): String {
+        val trimmed = tag.trim().removeSurrounding(":")
+        val words = trimmed.replace('_', ' ').replace('-', ' ')
+            .split(' ')
+            .filter { it.isNotEmpty() }
+            .joinToString(" ")
+        val readable = words.replaceFirstChar { it.uppercase() }
+        val emoji = toEmoji(trimmed)
+        return if (emoji.isNullOrEmpty()) readable else "$emoji $readable"
+    }
+
+    /** The single tag chip component: 32dp tall, 8dp radius, 12sp Inter, humanised label. */
+    fun tagChip(context: Context, tag: String, marginEndDp: Int): TextView {
+        val pill = TextView(context)
+        pill.text = humaniseTag(tag)
+        pill.textSize = 12f
+        pill.gravity = Gravity.CENTER_VERTICAL
+        pill.setTextColor(Design.textSecondary(context))
+        pill.setBackgroundResource(R.drawable.channel_bg_tag)
+        val horizontal = Design.dp(context, 8)
+        pill.setPadding(horizontal, 0, horizontal, 0)
+        val params = LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT,
+            Design.dp(context, 32)
+        )
+        params.marginEnd = Design.dp(context, marginEndDp)
+        pill.layoutParams = params
+        return pill
+    }
 }
 
 /**
@@ -84,7 +158,8 @@ class DetailAdapter(
     private val lifecycleScope: CoroutineScope,
     private val repository: Repository,
     private val onClick: (Notification) -> Unit,
-    private val onLongClick: (Notification) -> Unit
+    private val onLongClick: (Notification) -> Unit,
+    private val onLoadOlder: () -> Unit = {}
 ) : ListAdapter<DetailItem, RecyclerView.ViewHolder>(DetailItemDiffCallback) {
 
     val selected = mutableSetOf<String>() // Notification IDs
@@ -101,6 +176,7 @@ class DetailAdapter(
         is DetailItem.DateSeparator -> VIEW_TYPE_SEPARATOR
         is DetailItem.Card -> VIEW_TYPE_CARD
         is DetailItem.Footer -> VIEW_TYPE_FOOTER
+        is DetailItem.LoadMore -> VIEW_TYPE_LOAD_MORE
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
@@ -121,6 +197,22 @@ class DetailAdapter(
                 setTextColor(Design.textMetadata(context))
                 maxLines = 1
             })
+            VIEW_TYPE_LOAD_MORE -> LoadMoreViewHolder(TextView(parent.context).apply {
+                layoutParams = RecyclerView.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    Design.dp(context, 48)
+                )
+                gravity = Gravity.CENTER
+                setBackgroundResource(R.drawable.channel_bg_button)
+                val horizontal = Design.dp(context, 16)
+                setPadding(horizontal, 0, horizontal, 0)
+                textSize = 13f
+                setTextColor(Design.textPrimary(context))
+                isAllCaps = false
+                maxLines = 1
+                isClickable = true
+                isFocusable = true
+            }, onLoadOlder)
             else -> CardViewHolder(
                 activity,
                 lifecycleScope,
@@ -137,6 +229,7 @@ class DetailAdapter(
         when (val item = getItem(position)) {
             is DetailItem.DateSeparator -> (holder as SeparatorViewHolder).bind(item)
             is DetailItem.Footer -> (holder as FooterViewHolder).bind(item)
+            is DetailItem.LoadMore -> (holder as LoadMoreViewHolder).bind(item)
             is DetailItem.Card -> (holder as CardViewHolder).bind(item.notification, activeTab, channelName)
         }
     }
@@ -173,6 +266,16 @@ class DetailAdapter(
         }
     }
 
+    /* 48dp "Load older" footer shown when the History list is truncated. */
+    class LoadMoreViewHolder(itemView: View, private val onLoadOlder: () -> Unit) :
+        RecyclerView.ViewHolder(itemView) {
+        fun bind(item: DetailItem.LoadMore) {
+            val view = itemView as TextView
+            view.text = item.label
+            view.setOnClickListener { onLoadOlder() }
+        }
+    }
+
     /* ViewHolder for a notification card. */
     class CardViewHolder(
         private val activity: Activity,
@@ -201,8 +304,8 @@ class DetailAdapter(
         private val serverActionsView: LinearLayout = itemView.findViewById(R.id.channel_card_server_actions)
         private val quickActionsView: View = itemView.findViewById(R.id.channel_card_quick_actions)
         private val acknowledgeView: TextView = itemView.findViewById(R.id.channel_card_acknowledge)
-        private val copyView: TextView = itemView.findViewById(R.id.channel_card_copy)
-        private val snoozeView: TextView = itemView.findViewById(R.id.channel_card_snooze)
+        private val copyView: ImageButton = itemView.findViewById(R.id.channel_card_copy)
+        private val snoozeView: ImageButton = itemView.findViewById(R.id.channel_card_snooze)
 
         fun bind(notification: Notification, activeTab: Boolean, channelName: String) {
             this.notification = notification
@@ -220,9 +323,9 @@ class DetailAdapter(
                 itemView.layoutParams = params
             }
 
-            // 4dp leading rail on urgent rows, 3dp otherwise
+            // 4dp leading rail in the priority role on every card
             accentView.layoutParams = accentView.layoutParams.apply {
-                width = Design.dp(context, if (urgent) 4 else 3)
+                width = Design.dp(context, 4)
             }
             accentView.background = bar(Design.priorityColor(context, notification.priority))
 
@@ -234,20 +337,11 @@ class DetailAdapter(
 
             timestampView.text = Design.formatTimestamp(context, notification.timestamp)
 
-            // Priority label (Urgent/High only) shares the first row with the timestamp and
-            // carries the level, like Home does ("URGENT P5")
-            val showPriority = notification.priority >= PRIORITY_LABEL_THRESHOLD
-            priorityView.isVisible = showPriority
-            if (showPriority) {
-                priorityView.text = context.getString(
-                    R.string.exec_priority_level_format,
-                    Design.priorityLabel(context, notification.priority),
-                    notification.priority
-                )
-                priorityView.setTextColor(Design.priorityColor(context, notification.priority))
-            }
+            // Every card carries the canonical priority badge, including low priorities
+            // ("Default P3", "Low P2"): priority is the primary axis of the list.
+            ChannelBadgeKit.bindPriorityBadge(priorityView, notification.priority)
 
-            messageView.maxLines = if (compact) 3 else 5
+            messageView.maxLines = if (compact) 2 else 3
             messageView.text = MessagePreview.bodyFor(notification.title, decoded, channelName)
             updateReadFullVisibility()
             // The layout only exists after the first measure pass; ignore the callback if the
@@ -272,13 +366,16 @@ class DetailAdapter(
             val showQuickActions = activeTab && repository.getCardQuickActions()
             quickActionsView.isVisible = showQuickActions
             acknowledgeView.background = acknowledgePillBackground(context)
-            copyView.background = secondaryPillBackground(context)
-            snoozeView.background = secondaryPillBackground(context)
+            copyView.setBackgroundResource(R.drawable.channel_bg_button)
+            snoozeView.setBackgroundResource(R.drawable.channel_bg_button)
             if (showQuickActions) {
                 acknowledgeView.setOnClickListener {
                     lifecycleScope.launch(Dispatchers.IO) {
                         InboxActions.acknowledge(context, repository, notification)
                     }
+                    Toast
+                        .makeText(context, R.string.exec_acknowledged_toast, Toast.LENGTH_SHORT)
+                        .show()
                 }
                 copyView.setOnClickListener {
                     copyToClipboard(context, context.getString(R.string.channel_card_copy_label), decodeMessage(notification))
@@ -311,21 +408,7 @@ class DetailAdapter(
             val tags = MessagePreview.visibleTags(splitTags(notification.tags)).take(MAX_TAG_PILLS)
 
             tags.forEach { tag ->
-                val pill = TextView(context)
-                pill.text = tag
-                pill.textSize = 12f
-                pill.gravity = Gravity.CENTER_VERTICAL
-                pill.setTextColor(Design.textSecondary(context))
-                pill.setBackgroundResource(R.drawable.channel_bg_tag)
-                val horizontal = Design.dp(context, 8)
-                pill.setPadding(horizontal, 0, horizontal, 0)
-                val params = LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
-                    Design.dp(context, 32)
-                )
-                params.marginEnd = Design.dp(context, 4)
-                pill.layoutParams = params
-                tagsView.addView(pill)
+                tagsView.addView(ChannelBadgeKit.tagChip(context, tag, marginEndDp = 4))
             }
 
             pillsView.isVisible = tags.isNotEmpty()
@@ -367,15 +450,6 @@ class DetailAdapter(
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = Design.dp(context, 12).toFloat()
                 setColor(Design.accent(context))
-            }
-
-        // Secondary action: surface-highest fill with a 1dp border, 12dp radius
-        private fun secondaryPillBackground(context: Context): GradientDrawable =
-            GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = Design.dp(context, 12).toFloat()
-                setColor(Design.surfaceHighest(context))
-                setStroke(Design.dp(context, 1), Design.border(context))
             }
 
         // 1.5dp stroke for the selected (action mode) state
@@ -560,10 +634,13 @@ class DetailAdapter(
             button.text = label
             button.setTextColor(Design.textPrimary(context))
             button.textSize = 13f
+            // button_action has zero insets, so minHeight really renders at 48dp
+            button.minHeight = Design.dp(context, 48)
+            button.minWidth = Design.dp(context, 48)
             button.backgroundTintList = ColorStateList.valueOf(Design.surfaceNested(context))
             button.strokeColor = ColorStateList.valueOf(Design.border(context))
             button.strokeWidth = Design.dp(context, 1)
-            button.cornerRadius = Design.dp(context, 100)
+            button.cornerRadius = Design.dp(context, 12)
             button.setOnClickListener { onClick() }
             return button
         }
@@ -729,6 +806,8 @@ class DetailAdapter(
                     oldItem.notification.id == newItem.notification.id
                 oldItem is DetailItem.Footer && newItem is DetailItem.Footer ->
                     oldItem.label == newItem.label
+                oldItem is DetailItem.LoadMore && newItem is DetailItem.LoadMore ->
+                    oldItem.label == newItem.label
                 else -> false
             }
         }
@@ -745,8 +824,8 @@ class DetailAdapter(
         private const val VIEW_TYPE_SEPARATOR = 0
         private const val VIEW_TYPE_CARD = 1
         private const val VIEW_TYPE_FOOTER = 2
+        private const val VIEW_TYPE_LOAD_MORE = 3
         private const val MAX_TAG_PILLS = 4
-        private const val PRIORITY_LABEL_THRESHOLD = 4
         private const val SNOOZE_MINUTES = 15
     }
 }

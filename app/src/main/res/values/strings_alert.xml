@@ -1,19 +1,27 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Strings of the full-screen alert takeover (ui/FullScreenAlertActivity.kt) -->
 <resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
-    <string name="alert_meta_format">PRIORITY %1$d • %2$s • %3$s</string>
-    <string name="alert_meta_preview_format">PREVIEW • PRIORITY %1$d • %2$s • %3$s</string>
+    <!-- Meta: two lines, both in JetBrains Mono -->
+    <string name="alert_meta_priority_format">Priority %1$d</string>
+    <string name="alert_meta_preview_priority_format">Preview · Priority %1$d</string>
 
+    <!-- Developer-facing status rows; only reachable in preview mode behind "Show details" -->
     <string name="alert_status_full_screen_takeover">Full-screen takeover</string>
     <string name="alert_status_lockscreen_active">Lockscreen bypass active</string>
     <string name="alert_status_lockscreen_unavailable">Lockscreen bypass unavailable</string>
     <string name="alert_status_loop_sounding">Critical loop sounding</string>
     <string name="alert_status_single_sound">Single alert sound</string>
+    <string name="alert_details_show">Show details</string>
+    <string name="alert_details_hide">Hide details</string>
 
-    <string name="alert_action_silence">Silence</string>
+    <!-- Actions -->
+    <string name="alert_action_silence_this_alert">Silence this alert</string>
     <string name="alert_action_acknowledge">Acknowledge</string>
 
+    <!-- Preview sample data -->
     <string name="alert_preview_channel">testtesttest</string>
     <string name="alert_preview_title">Urgent test alert</string>
     <string name="alert_preview_message">This is a preview of the urgent full-screen takeover. No data is changed.</string>
+    <string name="alert_preview_title_arabic">تنبيه عاجل للاختبار</string>
+    <string name="alert_preview_message_arabic">هذه معاينة لشاشة التنبيه العاجل بملء الشاشة. لا يتغير أي شيء في بياناتك، والرسالة تبقى كما هي حتى تؤكد استلامها.</string>
 </resources>

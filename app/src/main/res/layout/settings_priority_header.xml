@@ -6,15 +6,17 @@
     android:gravity="center_vertical"
     android:orientation="horizontal">
 
+    <!-- One priority badge component for P5/P4/P3/P2 (M1): 28dp tall, 8dp radius, 12sp label,
+         12% tint of the priority role plus a 1dp outline in the role colour, applied in code. -->
     <TextView
         android:id="@+id/settings_priority_badge"
         android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
+        android:layout_height="28dp"
+        android:gravity="center"
         android:fontFamily="@font/jetbrains_mono_medium"
+        android:minWidth="40dp"
         android:paddingStart="8dp"
         android:paddingEnd="8dp"
-        android:paddingTop="4dp"
-        android:paddingBottom="4dp"
         android:textSize="12sp" />
 
     <LinearLayout
@@ -43,7 +45,8 @@
             android:textSize="12sp" />
     </LinearLayout>
 
-    <!-- 48dp touch target around the 52x32dp switch -->
+    <!-- 48dp touch target around the 52x32dp switch. The outline is only visible in the OFF
+         state; the thumb polarity itself is applied in code (C10). -->
     <FrameLayout
         android:layout_width="wrap_content"
         android:layout_height="48dp"
@@ -54,5 +57,14 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_gravity="center" />
+
+        <View
+            android:id="@+id/settings_row_switch_outline"
+            android:layout_width="52dp"
+            android:layout_height="32dp"
+            android:layout_gravity="center"
+            android:background="@drawable/settings_bg_switch_outline"
+            android:importantForAccessibility="no"
+            android:visibility="gone" />
     </FrameLayout>
 </LinearLayout>

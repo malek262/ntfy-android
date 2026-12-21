@@ -3,6 +3,8 @@ package io.heckel.ntfy.ui
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
+import android.content.res.ColorStateList
+import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
@@ -23,6 +25,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.res.ResourcesCompat
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.lifecycleScope
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.materialswitch.MaterialSwitch
 import io.heckel.ntfy.R
 import io.heckel.ntfy.db.Repository
@@ -59,17 +62,25 @@ class BehaviorSettingsActivity : AppCompatActivity() {
         val view: View,
         val icon: ImageView,
         val label: TextView,
-        val state: TextView
+        val state: TextView,
+        val action: TextView
     )
 
-    private class SwitchRow(val view: View, val title: TextView, val subtitle: TextView, val toggle: MaterialSwitch)
+    private class SwitchRow(
+        val view: View,
+        val title: TextView,
+        val subtitle: TextView,
+        val toggle: MaterialSwitch,
+        val outline: View?
+    )
 
     private class PriorityHeader(
         val view: View,
         val badge: TextView,
         val title: TextView,
         val subtitle: TextView,
-        val toggle: MaterialSwitch
+        val toggle: MaterialSwitch,
+        val outline: View?
     )
 
     private class Snapshot(
@@ -95,7 +106,6 @@ class BehaviorSettingsActivity : AppCompatActivity() {
         powerManager = getSystemService(Context.POWER_SERVICE) as PowerManager
         content = findViewById(R.id.settings_content)
 
-        findViewById<View>(R.id.settings_test_button).setOnClickListener { startTestAlert() }
         findViewById<View>(R.id.settings_nav_inbox).setOnClickListener { finish() }
         findViewById<View>(R.id.settings_nav_urgent).setOnClickListener { finish() }
         applyBottomNavPadding()
@@ -113,11 +123,12 @@ class BehaviorSettingsActivity : AppCompatActivity() {
         WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = false
     }
 
-    // The scrolling content must clear the bottom navigation (M13).
+    // The scrolling content must clear the bottom navigation, and the scrim drawn above the nav
+    // fades whatever is still underneath it (C3, L13).
     private fun applyBottomNavPadding() {
         val nav = findViewById<View>(R.id.settings_bottom_nav)
         nav.addOnLayoutChangeListener { view, _, top, _, bottom, _, _, _, _ ->
-            val padding = (bottom - top) + dp(16)
+            val padding = (bottom - top) + dp(24)
             if (content.paddingBottom != padding) {
                 content.setPadding(content.paddingLeft, content.paddingTop, content.paddingRight, padding)
             }
@@ -180,50 +191,51 @@ class BehaviorSettingsActivity : AppCompatActivity() {
         permissionCountView = header.findViewById(R.id.settings_section_count)
         permissionCountView?.visibility = View.VISIBLE
 
-        val row = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            )
-        }
-        content.addView(row)
-
+        // Three full-width cards of the same fixed height (88dp), stacked so "Grant" can sit at the
+        // trailing edge instead of pushing one card taller than its neighbours (H8).
         val chips = listOf(
-            Triple(R.drawable.settings_ic_fullscreen, R.string.settings_behavior_chip_overlay, Permission.OVERLAY),
-            Triple(R.drawable.settings_ic_do_not_disturb_off, R.string.settings_behavior_chip_dnd, Permission.DND),
-            Triple(R.drawable.settings_ic_battery_full, R.string.settings_behavior_chip_unrestricted, Permission.BATTERY)
+            R.string.settings_behavior_chip_overlay to Permission.OVERLAY,
+            R.string.settings_behavior_chip_dnd to Permission.DND,
+            R.string.settings_behavior_chip_unrestricted to Permission.BATTERY
         )
-        chips.forEachIndexed { index, (_, labelRes, permission) ->
-            val chip = inflater.inflate(R.layout.settings_permission_chip, row, false)
-            chip.layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply {
-                if (index > 0) marginStart = dp(4)
+        chips.forEach { (labelRes, permission) ->
+            val chip = inflater.inflate(R.layout.settings_permission_chip, content, false)
+            chip.layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                dp(88)
+            ).apply {
+                bottomMargin = dp(8)
             }
-            chip.minimumHeight = dp(48)
             chip.findViewById<TextView>(R.id.settings_chip_label).setText(labelRes)
+            val action = chip.findViewById<TextView>(R.id.settings_chip_action)
             chip.setOnClickListener { openPermissionSettings(permission) }
-            row.addView(chip)
+            action.setOnClickListener { openPermissionSettings(permission) }
+            content.addView(chip)
             permissionChips.add(
                 PermissionChip(
                     permission,
                     chip,
                     chip.findViewById(R.id.settings_chip_icon),
                     chip.findViewById(R.id.settings_chip_label),
-                    chip.findViewById(R.id.settings_chip_state)
+                    chip.findViewById(R.id.settings_chip_state),
+                    action
                 )
             )
         }
     }
 
     private fun updatePermissionState() {
-        var ready = 0
+        val overlay = canUseFullScreenIntent()
+        val dnd = notificationManager.isNotificationPolicyAccessGranted()
+        val battery = powerManager.isIgnoringBatteryOptimizations(packageName)
+        val ready = BehaviorSettingsLogic.readyPermissionCount(overlay, dnd, battery)
+
         permissionChips.forEach { chip ->
             val isReady = when (chip.permission) {
-                Permission.OVERLAY -> canUseFullScreenIntent()
-                Permission.DND -> notificationManager.isNotificationPolicyAccessGranted()
-                Permission.BATTERY -> powerManager.isIgnoringBatteryOptimizations(packageName)
+                Permission.OVERLAY -> overlay
+                Permission.DND -> dnd
+                Permission.BATTERY -> battery
             }
-            if (isReady) ready++
 
             // Granted: accent check + accent border. Missing: warning icon + warning border + "Grant".
             val stateColor = if (isReady) Design.accent(this) else Design.warning(this)
@@ -234,24 +246,33 @@ class BehaviorSettingsActivity : AppCompatActivity() {
             chip.label.setTextColor(
                 if (isReady) Design.textPrimary(this) else Design.textSecondary(this)
             )
-            chip.state.visibility = if (isReady) View.GONE else View.VISIBLE
-            chip.state.setTextColor(stateColor)
+            chip.state.setText(
+                if (isReady) R.string.settings_behavior_chip_granted else R.string.settings_behavior_chip_missing
+            )
+            chip.state.setTextColor(if (isReady) Design.textSecondary(this) else stateColor)
+            chip.action.visibility = if (isReady) View.GONE else View.VISIBLE
             chip.view.background = chipBackground(isReady)
             chip.view.contentDescription = getString(
                 R.string.settings_behavior_chip_description,
                 chip.label.text,
                 getString(
                     if (isReady) R.string.settings_behavior_chip_granted
-                    else R.string.settings_behavior_chip_grant
+                    else R.string.settings_behavior_chip_missing
                 )
             )
         }
+
+        // "x of 3 granted": amber until the set is complete, emerald only at 3/3 (H9).
         permissionCountView?.text = getString(R.string.settings_behavior_permissions_ready, ready)
+        permissionCountView?.setTextColor(
+            if (BehaviorSettingsLogic.isPermissionSetComplete(ready)) Design.accentBright(this)
+            else Design.warning(this)
+        )
     }
 
     private fun chipBackground(granted: Boolean): GradientDrawable = GradientDrawable().apply {
         shape = GradientDrawable.RECTANGLE
-        cornerRadius = dp(8).toFloat()
+        cornerRadius = dp(12).toFloat()
         setColor(Design.surfaceLow(this@BehaviorSettingsActivity))
         setStroke(
             dp(1),
@@ -347,7 +368,7 @@ class BehaviorSettingsActivity : AppCompatActivity() {
             subtitle = getString(R.string.settings_behavior_p5_subtitle),
             checked = snapshot.fullScreenP5
         )
-        header.toggle.setOnCheckedChangeListener { _, isChecked ->
+        styleSwitch(header.toggle, header.outline) { isChecked ->
             persist { repository.setFullScreenAlert(PRIORITY_MAX, isChecked) }
         }
         header.view.setOnClickListener { header.toggle.toggle() }
@@ -362,7 +383,67 @@ class BehaviorSettingsActivity : AppCompatActivity() {
             primaryLabel = false
         ) { index -> onWakeDurationSelected(options[index]) })
 
+        card.addView(divider())
+        card.addView(buildPreviewRow())
+
         return card
+    }
+
+    /**
+     * The P5 preview is a secondary, labelled action inside the "Priority rules" card, never a
+     * primary-styled app-bar button, and it asks for confirmation before firing (H15, L12).
+     */
+    private fun buildPreviewRow(): View {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+        }
+
+        val label = TextView(this).apply {
+            text = getString(R.string.settings_behavior_preview_subtitle)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            typeface = ResourcesCompat.getFont(this@BehaviorSettingsActivity, R.font.inter_regular)
+            setTextColor(Design.textSecondary(this@BehaviorSettingsActivity))
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        row.addView(label)
+
+        val button = TextView(this).apply {
+            text = getString(R.string.settings_behavior_preview_action)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            typeface = ResourcesCompat.getFont(this@BehaviorSettingsActivity, R.font.inter_semibold)
+            setTextColor(Design.textPrimary(this@BehaviorSettingsActivity))
+            gravity = Gravity.CENTER
+            minWidth = dp(48)
+            minHeight = dp(48)
+            setPadding(dp(12), 0, dp(12), 0)
+            background = ContextCompat.getDrawable(this@BehaviorSettingsActivity, R.drawable.settings_bg_button_secondary)
+            isClickable = true
+            isFocusable = true
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                dp(48)
+            ).apply {
+                marginStart = dp(12)
+            }
+            setOnClickListener { confirmPreview() }
+        }
+        row.addView(button)
+
+        return row
+    }
+
+    private fun confirmPreview() {
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.settings_behavior_preview_confirm_title)
+            .setMessage(R.string.settings_behavior_preview_confirm_message)
+            .setNegativeButton(R.string.settings_behavior_preview_confirm_negative, null)
+            .setPositiveButton(R.string.settings_behavior_preview_confirm_positive) { _, _ -> startTestAlert() }
+            .show()
     }
 
     private fun buildP4Card(snapshot: Snapshot): View {
@@ -374,7 +455,7 @@ class BehaviorSettingsActivity : AppCompatActivity() {
             subtitle = getString(R.string.settings_behavior_p4_subtitle, snapshot.wakeDuration),
             checked = snapshot.wakeP4
         )
-        header.toggle.setOnCheckedChangeListener { _, isChecked ->
+        styleSwitch(header.toggle, header.outline) { isChecked ->
             persist { repository.setWakeScreen(PRIORITY_HIGH, isChecked) }
         }
         header.view.setOnClickListener { header.toggle.toggle() }
@@ -394,7 +475,7 @@ class BehaviorSettingsActivity : AppCompatActivity() {
             subtitle = p3Subtitle(snapshot.wakeP3, snapshot.wakeDuration),
             checked = snapshot.wakeP3
         )
-        header.toggle.setOnCheckedChangeListener { _, isChecked ->
+        styleSwitch(header.toggle, header.outline) { isChecked ->
             header.subtitle.text = p3Subtitle(isChecked, currentWakeDuration())
             persist { repository.setWakeScreen(PRIORITY_DEFAULT, isChecked) }
         }
@@ -415,7 +496,7 @@ class BehaviorSettingsActivity : AppCompatActivity() {
             subtitle = p2Subtitle(snapshot.wakeP2, snapshot.wakeDuration),
             checked = snapshot.wakeP2
         )
-        header.toggle.setOnCheckedChangeListener { _, isChecked ->
+        styleSwitch(header.toggle, header.outline) { isChecked ->
             header.subtitle.text = p2Subtitle(isChecked, currentWakeDuration())
             persist { repository.setWakeScreen(PRIORITY_LOW, isChecked) }
         }
@@ -580,12 +661,45 @@ class BehaviorSettingsActivity : AppCompatActivity() {
         }
         val toggle = view.findViewById<MaterialSwitch>(R.id.settings_row_switch)
         toggle.isChecked = checked
-        return SwitchRow(view, title, subtitleView, toggle)
+        val outline = view.findViewById<View>(R.id.settings_row_switch_outline)
+        return SwitchRow(view, title, subtitleView, toggle, outline)
     }
 
     private fun bindToggle(row: SwitchRow, onChange: (Boolean) -> Unit) {
-        row.toggle.setOnCheckedChangeListener { _, isChecked -> onChange(isChecked) }
+        styleSwitch(row.toggle, row.outline, onChange)
         row.view.setOnClickListener { row.toggle.toggle() }
+    }
+
+    /**
+     * One switch appearance for the whole screen (C10): ON is an emerald track with a white thumb,
+     * OFF is a grey track with a 1dp outline and a light thumb. The hairline ring drawn on the
+     * thumb keeps the thumb-to-track edge above 3:1 in both states.
+     */
+    private fun styleSwitch(toggle: MaterialSwitch, outline: View?, onChange: (Boolean) -> Unit) {
+        val checked = intArrayOf(android.R.attr.state_checked)
+        val unchecked = intArrayOf()
+        toggle.thumbTintList = ColorStateList(
+            arrayOf(checked, unchecked),
+            intArrayOf(
+                ContextCompat.getColor(this, R.color.exec_white),
+                ContextCompat.getColor(this, R.color.exec_text_secondary)
+            )
+        )
+        toggle.trackTintList = ColorStateList(
+            arrayOf(checked, unchecked),
+            intArrayOf(
+                Design.accent(this),
+                ContextCompat.getColor(this, R.color.exec_surface_highest)
+            )
+        )
+        toggle.setThumbIconResource(R.drawable.settings_switch_thumb_ring)
+        toggle.setThumbIconSize(dp(24))
+        toggle.setThumbIconTintList(null)
+        toggle.setOnCheckedChangeListener { _, isChecked ->
+            outline?.visibility = if (isChecked) View.GONE else View.VISIBLE
+            onChange(isChecked)
+        }
+        outline?.visibility = if (toggle.isChecked) View.GONE else View.VISIBLE
     }
 
     private fun inflatePriorityHeader(
@@ -606,32 +720,32 @@ class BehaviorSettingsActivity : AppCompatActivity() {
         subtitleView.text = subtitle
         val toggle = view.findViewById<MaterialSwitch>(R.id.settings_row_switch)
         toggle.isChecked = checked
-        return PriorityHeader(view, badge, title, subtitleView, toggle)
+        val outline = view.findViewById<View>(R.id.settings_row_switch_outline)
+        return PriorityHeader(view, badge, title, subtitleView, toggle, outline)
     }
 
     /**
-     * P5 and P4 are filled semantic badges. P3 (default) is a neutral outline chip: emerald is
-     * reserved for selected/interactive states, never for a priority level (H12).
+     * One badge component for P5/P4/P3/P2 (M1): 28dp tall, 8dp radius, 12sp label, a 12% tint of
+     * the priority role plus a 1dp outline in the role colour. No filled/outlined variants.
      */
-    private fun badgeBackground(priority: Int): GradientDrawable = GradientDrawable().apply {
-        shape = GradientDrawable.RECTANGLE
-        cornerRadius = dp(8).toFloat()
-        when (priority) {
-            PRIORITY_MAX -> setColor(Design.priorityUrgentContainer(this@BehaviorSettingsActivity))
-            PRIORITY_HIGH -> setColor(Design.priorityHighContainer(this@BehaviorSettingsActivity))
-            PRIORITY_DEFAULT -> {
-                setColor(android.graphics.Color.TRANSPARENT)
-                setStroke(dp(1), Design.border(this@BehaviorSettingsActivity))
-            }
-            else -> setColor(Design.surfaceHigh(this@BehaviorSettingsActivity))
+    private fun badgeBackground(priority: Int): GradientDrawable {
+        val role = Design.priorityColor(this, priority)
+        return GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = dp(8).toFloat()
+            setColor(blend(role, Design.surfaceLow(this@BehaviorSettingsActivity), 0.12f))
+            setStroke(dp(1), role)
         }
     }
 
-    private fun badgeTextColor(priority: Int): Int = when (priority) {
-        PRIORITY_MAX -> Design.priorityUrgentOn(this)
-        PRIORITY_HIGH -> ContextCompat.getColor(this, R.color.exec_priority_high)
-        else -> Design.textSecondary(this)
-    }
+    private fun badgeTextColor(priority: Int): Int = Design.priorityColor(this, priority)
+
+    // [foreground] at [alpha] over [background]; used for the 12% priority tint of the badge.
+    private fun blend(foreground: Int, background: Int, alpha: Float): Int = Color.rgb(
+        (Color.red(background) + (Color.red(foreground) - Color.red(background)) * alpha).toInt(),
+        (Color.green(background) + (Color.green(foreground) - Color.green(background)) * alpha).toInt(),
+        (Color.blue(background) + (Color.blue(foreground) - Color.blue(background)) * alpha).toInt()
+    )
 
     private fun inflateSegmentedRow(
         parent: ViewGroup,

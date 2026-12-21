@@ -34,6 +34,9 @@ data class HomeTab(
 /**
  * Backgrounds of the Home screen. They are built in code so that the design tokens stay in one
  * place (colors_design.xml) without adding a parallel set of drawables.
+ *
+ * Container elevation strategy: no border, a slightly lighter fill than the page. Every container
+ * (day group, pinned card) uses it.
  */
 object HomeShapes {
     /** Rounded rectangle with an optional hairline border. */
@@ -69,14 +72,18 @@ object HomeShapes {
         return RippleDrawable(ColorStateList.valueOf(0x26FFFFFF), null, mask)
     }
 
-    fun statusPillBackground(context: Context): GradientDrawable =
-        rounded(context, 100, Design.surfaceNested(context), Design.border(context))
+    fun statusPillBackground(context: Context): RippleDrawable {
+        val content = rounded(context, 100, Design.surfaceNested(context), Design.border(context))
+        val mask = rounded(context, 100, 0xFFFFFFFF.toInt())
+        return RippleDrawable(ColorStateList.valueOf(0x26FFFFFF), content, mask)
+    }
 
     fun searchFieldBackground(context: Context): GradientDrawable =
         rounded(context, 100, Design.surfaceNested(context), Design.border(context))
 
+    /** Day-group container: uniform 12dp radius on all four corners, no border. */
     fun groupBackground(context: Context): GradientDrawable =
-        rounded(context, 12, Design.surfaceLow(context), Design.border(context))
+        rounded(context, 12, Design.surfaceLow(context))
 
     /**
      * Pinned urgent card: `exec_surface_high` with the `exec_urgent_tint` overlay on top. The
@@ -93,7 +100,17 @@ object HomeShapes {
         return LayerDrawable(arrayOf(base, overlay))
     }
 
-    /** Tonal destructive icon button (SOS): 12dp radius, `exec_error_tint` fill, with a ripple. */
+    /**
+     * The one priority badge component: 8dp radius, 12% tint of the priority role plus a 1dp
+     * outline in the role colour. Identical for P5/P4/P3/P2, the caller pairs it with the 28dp
+     * height and the 12sp mono label declared in the layouts.
+     */
+    fun priorityBadge(context: Context, priority: Int): GradientDrawable {
+        val role = Design.priorityColor(context, priority)
+        return rounded(context, 8, withAlpha(role, 0.12f), role)
+    }
+
+    /** Tonal destructive control (SOS): 12dp radius, `exec_error_tint` fill, with a ripple. */
     fun tonalDangerBackground(context: Context): RippleDrawable {
         val content = rounded(
             context,
@@ -110,4 +127,10 @@ object HomeShapes {
 
     fun navPillBackground(context: Context): GradientDrawable =
         rounded(context, 100, Design.accentContainer(context))
+
+    /**
+     * A path-like token (`feat/frontend-improvement`) must never break at its slashes, not even
+     * inside a right-to-left message: a word joiner (U+2060) glues both sides of every slash.
+     */
+    fun noBreakSlashes(text: String): String = text.replace("/", "\u2060/\u2060")
 }

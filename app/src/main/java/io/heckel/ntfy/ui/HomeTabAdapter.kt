@@ -20,7 +20,6 @@ object HomeTabBinder {
 
     fun bind(itemView: View, tab: HomeTab, onClick: (HomeTab) -> Unit) {
         val context = itemView.context
-        val dot = itemView.findViewById<View>(R.id.home_tab_dot)
         val label = itemView.findViewById<TextView>(R.id.home_tab_label)
         val count = itemView.findViewById<TextView>(R.id.home_tab_count)
         val row = itemView.findViewById<View>(R.id.home_tab_row)
@@ -30,19 +29,19 @@ object HomeTabBinder {
             if (tab.selected) Design.textPrimary(context) else Design.textSecondary(context)
         )
 
-        // A fresh oval per bind, so a recycled view never keeps the tint of the previous tab
-        dot.background = HomeShapes.dot()
-        dot.isVisible = tab.important
-        if (tab.important) {
-            dot.backgroundTintList = ColorStateList.valueOf(
-                ContextCompat.getColor(context, R.color.exec_priority_urgent)
-            )
-        }
-
+        // A count badge with a tinted background; the "Important" tab uses the urgent tint so it
+        // never reuses the bare dot of the unread marker.
         count.isVisible = tab.count > 0
         count.text = tab.count.toString()
+        count.backgroundTintList = ColorStateList.valueOf(
+            if (tab.important) {
+                ContextCompat.getColor(context, R.color.exec_urgent_tint)
+            } else {
+                Design.surfaceHighest(context)
+            }
+        )
         count.setTextColor(
-            if (tab.selected) Design.textPrimary(context) else Design.textMetadata(context)
+            if (tab.selected) Design.textPrimary(context) else Design.textSecondary(context)
         )
 
         // Drawn as a background: a match_parent indicator view would stretch the wrap_content tab

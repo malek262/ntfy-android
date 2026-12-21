@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Full-bleed emergency surface of the urgent takeover. A literal value is used on purpose:
+     colors_design.xml has no token for a red-tinted page surface. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="#1A0709" />
+</shape>

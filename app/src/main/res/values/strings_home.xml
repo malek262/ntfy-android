@@ -11,9 +11,17 @@
 
     <!-- Clear all confirmation -->
     <string name="home_clear_all_confirm_title">Clear all notifications?</string>
-    <string name="home_clear_all_confirm_message">Every notification in the inbox will be acknowledged. This cannot be undone.</string>
+    <plurals name="home_clear_all_confirm_message">
+        <item quantity="one">%1$d notification in the inbox will be acknowledged.</item>
+        <item quantity="other">%1$d notifications in the inbox will be acknowledged.</item>
+    </plurals>
     <string name="home_clear_all_confirm_cancel">Cancel</string>
     <string name="home_clear_all_confirm_ok">Clear</string>
+
+    <!-- Undo -->
+    <string name="home_undo">Undo</string>
+    <string name="home_acknowledged_snackbar">Acknowledged</string>
+    <string name="home_cleared_snackbar">Inbox cleared</string>
 
     <!-- Status pill -->
     <string name="home_status_description">Delivery status</string>
@@ -31,33 +39,35 @@
     <string name="home_tab_important">Important</string>
 
     <!-- Pinned urgent card -->
-    <string name="home_pinned_meta">Urgent P5 • %1$s</string>
     <string name="home_pinned_acknowledge">Acknowledge</string>
     <string name="home_pinned_takeover">Takeover</string>
+
+    <!-- Priority mark, used by the shared priority badge -->
 
     <!-- Grouped list -->
     <plurals name="home_group_count">
         <item quantity="one">%1$d message</item>
         <item quantity="other">%1$d messages</item>
     </plurals>
-    <string name="home_row_meta">%1$s • P%2$d</string>
 
-    <!-- Empty state -->
+    <!-- Empty states -->
     <string name="home_empty_title">All caught up</string>
-    <string name="home_empty_subtitle">Nothing unacknowledged</string>
+    <string name="home_empty_subtitle">Nothing unacknowledged. New messages appear here.</string>
     <string name="home_empty_search_title">No matches</string>
+    <string name="home_empty_search_subtitle">Try another keyword, or a #topic.</string>
+    <string name="home_empty_channel_title">Nothing here yet</string>
+    <string name="home_empty_channel_subtitle">New messages in this channel appear here.</string>
+
+    <!-- End of list -->
+    <string name="home_footer_caught_up">Caught up</string>
 
     <!-- Bottom navigation -->
     <string name="home_nav_inbox">Inbox</string>
-    <string name="home_nav_urgent">Urgent</string>
+    <string name="home_nav_urgent">Important</string>
     <string name="home_nav_behavior">Behavior</string>
 
     <!-- FAB -->
     <string name="home_fab_subscribe">Subscribe</string>
-
-    <!-- Toasts -->
-    <string name="home_acknowledged_toast">Acknowledged</string>
-    <string name="home_acknowledged_all_toast">All notifications acknowledged</string>
 
     <!-- Overflow menu -->
     <string name="home_menu_behavior">Customization &amp; behavior</string>

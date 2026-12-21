@@ -61,9 +61,15 @@ object BehaviorSettingsLogic {
         return if (index >= 0) index else NO_SEGMENT
     }
 
+    /** Number of Android permissions shown on the screen. */
+    const val PERMISSION_TOTAL = 3
+
     /** Number of Android permissions that are granted, out of the three chips on the screen. */
     fun readyPermissionCount(overlay: Boolean, dnd: Boolean, unrestricted: Boolean): Int =
         listOf(overlay, dnd, unrestricted).count { it }
+
+    /** True once every permission is granted; the counter only turns emerald at that point (H9). */
+    fun isPermissionSetComplete(granted: Int): Boolean = granted >= PERMISSION_TOTAL
 
     /** The duration row is only meaningful while "Wake screen on arrival" is on. */
     fun isWakeDurationRowEnabled(wakeScreen: Boolean): Boolean = wakeScreen

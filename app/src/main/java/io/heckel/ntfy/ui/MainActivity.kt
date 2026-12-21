@@ -52,6 +52,8 @@ import androidx.work.WorkManager
 import com.google.android.material.appbar.AppBarLayout
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.snackbar.Snackbar
+import androidx.constraintlayout.widget.ConstraintLayout
 import io.heckel.ntfy.BuildConfig
 import io.heckel.ntfy.R
 import io.heckel.ntfy.app.Application
@@ -120,16 +122,20 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
     private var cardPrefsSignature = 0
     private lateinit var statusDot: View
     private lateinit var statusLabel: TextView
+    private lateinit var statusBell: ImageView
     private lateinit var searchInput: EditText
     private lateinit var searchClear: View
     private lateinit var pinnedCard: View
+    private lateinit var pinnedPriority: TextView
     private lateinit var pinnedMeta: TextView
     private lateinit var pinnedTimestamp: TextView
     private lateinit var pinnedTitle: TextView
     private lateinit var pinnedBody: TextView
+    private lateinit var pinnedUnreadDot: View
     private lateinit var emptyView: View
     private lateinit var emptyTitle: TextView
     private lateinit var emptySubtitle: TextView
+    private lateinit var footer: View
     private lateinit var fab: MaterialButton
     private lateinit var bottomNav: View
     private lateinit var navInbox: View
@@ -137,7 +143,6 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
     private lateinit var navBehavior: View
     private lateinit var homeScroll: NestedScrollView
     private lateinit var homeContent: View
-    private lateinit var bellButton: ImageView
     private lateinit var overflowButton: View
     private lateinit var fixedTabs: ViewGroup
     private lateinit var fixedTabAll: View
@@ -210,23 +215,25 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
             insets
         }
 
-        // Header: logo tile, status pill, SOS, bell and overflow
+        // Header: logo tile, status pill (connection + notification status), SOS and overflow
         findViewById<View>(R.id.home_logo).background = HomeShapes.rounded(
             this,
             12,
             ContextCompat.getColor(this, R.color.exec_accent_tint)
         )
-        findViewById<View>(R.id.home_status_pill).background = HomeShapes.statusPillBackground(this)
+        findViewById<View>(R.id.home_status_pill).apply {
+            background = HomeShapes.statusPillBackground(this@MainActivity)
+            setOnClickListener {
+                onNotificationSettingsClick(enable = repository.getGlobalMutedUntil() != 0L)
+            }
+        }
         statusDot = findViewById(R.id.home_status_dot)
         statusDot.background = HomeShapes.dot()
         statusLabel = findViewById(R.id.home_status_label)
+        statusBell = findViewById(R.id.home_status_bell)
         findViewById<View>(R.id.home_sos).apply {
             background = HomeShapes.tonalDangerBackground(this@MainActivity)
             setOnClickListener { openUrgentPreview() }
-        }
-        bellButton = findViewById(R.id.home_bell)
-        bellButton.setOnClickListener {
-            onNotificationSettingsClick(enable = repository.getGlobalMutedUntil() != 0L)
         }
         overflowButton = findViewById(R.id.home_overflow)
         overflowButton.setOnClickListener { showHomeOverflowMenu(it) }
@@ -269,12 +276,13 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
         pinnedCard = findViewById(R.id.home_pinned_card)
         pinnedCard.background = HomeShapes.pinnedCardBackground(this)
         pinnedCard.foreground = HomeShapes.ripple(this, 12)
-        findViewById<View>(R.id.home_pinned_dot).apply {
+        findViewById<View>(R.id.home_pinned_icon_background).apply {
             background = HomeShapes.dot()
-            backgroundTintList = ColorStateList.valueOf(
-                ContextCompat.getColor(this@MainActivity, R.color.exec_priority_urgent)
-            )
+            backgroundTintList = ColorStateList.valueOf(Design.surfaceHighest(this@MainActivity))
         }
+        pinnedUnreadDot = findViewById(R.id.home_pinned_dot)
+        pinnedUnreadDot.background = HomeShapes.dot()
+        pinnedPriority = findViewById(R.id.home_pinned_priority)
         pinnedMeta = findViewById(R.id.home_pinned_meta)
         pinnedTimestamp = findViewById(R.id.home_pinned_timestamp)
         pinnedTitle = findViewById(R.id.home_pinned_title)
@@ -299,10 +307,11 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
         )
         groupsList.adapter = feedAdapter
 
-        // Empty state
+        // Empty state and end-of-list line
         emptyView = findViewById(R.id.home_empty)
         emptyTitle = findViewById(R.id.home_empty_title)
         emptySubtitle = findViewById(R.id.home_empty_subtitle)
+        footer = findViewById(R.id.home_footer)
 
         // Extended FAB ("Subscribe")
         fab = findViewById(R.id.fab)
@@ -310,6 +319,9 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
             onSubscribeButtonClick()
         }
         setFabExpanded(true)
+        fab.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            applyHomeInsets()
+        }
 
         // The last row has to stay readable and tappable above the bottom nav and the FAB
         homeScroll = findViewById(R.id.home_scroll)
@@ -326,10 +338,9 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
             insets
         }
         bottomNav.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
-            homeContent.updatePadding(
-                bottom = bottomNav.height + Design.dp(this, FAB_HEIGHT_DP) + Design.dp(this, CONTENT_CLEARANCE_DP)
-            )
+            applyHomeInsets()
         }
+        applyHomeInsets()
         navInbox = findViewById(R.id.home_nav_inbox)
         navUrgent = findViewById(R.id.home_nav_urgent)
         navBehavior = findViewById(R.id.home_nav_behavior)
@@ -764,17 +775,20 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
         }
     }
 
-    /** Header bell: the notification status that used to live in the toolbar. */
+    /** Notification status lives on the connection pill, not in a second bell icon. */
     private fun updateBellButton(mutedUntilSeconds: Long) {
-        if (!this::bellButton.isInitialized) {
+        if (!this::statusBell.isInitialized) {
             return
         }
-        bellButton.setImageResource(
+        statusBell.setImageResource(
             when {
                 mutedUntilSeconds == 0L -> R.drawable.ic_notifications_white_24dp
                 mutedUntilSeconds == 1L -> R.drawable.ic_notifications_off_white_outline_24dp
                 else -> R.drawable.ic_notifications_off_time_white_outline_24dp
             }
+        )
+        statusBell.imageTintList = ColorStateList.valueOf(
+            if (mutedUntilSeconds == 0L) Design.textSecondary(this) else Design.warning(this)
         )
     }
 
@@ -1011,6 +1025,10 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
         // Snoozed notifications are hidden until they come back
         val now = System.currentTimeMillis() / 1000
         val active = activeNotifications.filter { it.snoozedUntil <= now }
+        // The pinned card is excluded from every tab count, so a tab count always equals the
+        // number of rows the list shows (see the day-group counts).
+        val counted = active.filter { it.id != pinnedNotification?.id }
+        val countsBySubscription = counted.groupingBy { it.subscriptionId }.eachCount()
 
         // Pinned, non-scrolling leading tabs
         HomeTabBinder.bind(
@@ -1018,7 +1036,7 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
             HomeTab(
                 HomeFilter.All,
                 getString(R.string.home_tab_all),
-                active.size,
+                counted.size,
                 important = false,
                 selected = currentFilter is HomeFilter.All
             ),
@@ -1029,7 +1047,7 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
             HomeTab(
                 HomeFilter.Important,
                 getString(R.string.home_tab_important),
-                active.count { it.priority >= PRIORITY_HIGH },
+                counted.count { it.priority >= PRIORITY_HIGH },
                 important = true,
                 selected = currentFilter is HomeFilter.Important
             ),
@@ -1041,7 +1059,7 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
             HomeTab(
                 HomeFilter.Channel(subscription.id),
                 displayName(appBaseUrl, subscription),
-                subscription.newCount,
+                countsBySubscription[subscription.id] ?: 0,
                 important = false,
                 selected = currentFilter == HomeFilter.Channel(subscription.id)
             )
@@ -1058,10 +1076,20 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
         tabsChevron.isVisible = hasChannels
     }
 
+    /**
+     * The selected tab has to be fully readable: it is scrolled to the start edge of the strip, so
+     * its label is never clipped by the trailing fade and never touches the screen edge.
+     */
     private fun scrollSelectedTabIntoView(tabs: List<HomeTab>) {
         val index = tabs.indexOfFirst { it.selected }
-        if (index >= 0) {
-            (tabsList.layoutManager as? LinearLayoutManager)?.scrollToPositionWithOffset(index, 0)
+        if (index < 0) {
+            return
+        }
+        tabsList.post {
+            (tabsList.layoutManager as? LinearLayoutManager)?.scrollToPositionWithOffset(
+                index,
+                0
+            )
         }
     }
 
@@ -1109,23 +1137,46 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
         val isEmpty = groups.isEmpty() && pinned == null
         groupsList.isVisible = !isEmpty
         emptyView.isVisible = isEmpty
-        emptyTitle.setText(if (query.isEmpty()) R.string.home_empty_title else R.string.home_empty_search_title)
-        emptySubtitle.isVisible = query.isEmpty()
+        footer.isVisible = !isEmpty
+        if (isEmpty) {
+            // Three distinct empty states: search, channel tab, empty inbox
+            val (titleRes, subtitleRes) = when {
+                query.isNotEmpty() -> R.string.home_empty_search_title to R.string.home_empty_search_subtitle
+                currentFilter is HomeFilter.Channel ->
+                    R.string.home_empty_channel_title to R.string.home_empty_channel_subtitle
+                else -> R.string.home_empty_title to R.string.home_empty_subtitle
+            }
+            emptyTitle.setText(titleRes)
+            emptySubtitle.setText(subtitleRes)
+            emptySubtitle.isVisible = true
+        }
 
         renderTabs(scrollSelectedTabIntoView)
     }
 
     private fun bindPinnedCard(notification: Notification, channelName: String) {
-        pinnedMeta.text = getString(R.string.home_pinned_meta, channelName)
+        val priority = notification.priority
+        val roleColor = Design.priorityColor(this, priority)
+        ChannelBadgeKit.bindPriorityBadge(pinnedPriority, priority)
+        pinnedPriority.setTextColor(roleColor)
+        // One casing rule for the channel name everywhere: lowercase, ellipsised
+        pinnedMeta.text = HomeShapes.noBreakSlashes(channelName.lowercase())
         pinnedTimestamp.text = Design.formatTimestamp(this, notification.timestamp)
+        // Same unread rule as every row: 12dp dot on the avatar's top-end corner
+        val isUnread = !notification.isRead
+        pinnedUnreadDot.isVisible = isUnread
+        if (isUnread) {
+            pinnedUnreadDot.backgroundTintList =
+                ColorStateList.valueOf(Design.accentBright(this))
+        }
         // Previews must never leak markdown markers
         val decoded = decodeMessage(notification)
         val cardTitle = MessagePreview.titleFor(notification.title, decoded, channelName)
         pinnedTitle.isVisible = cardTitle != null
-        pinnedTitle.text = cardTitle.orEmpty()
+        pinnedTitle.text = cardTitle?.let { HomeShapes.noBreakSlashes(it) }.orEmpty()
         val preview = MessagePreview.bodyFor(notification.title, decoded, channelName)
         pinnedBody.isVisible = preview.isNotEmpty()
-        pinnedBody.text = preview
+        pinnedBody.text = HomeShapes.noBreakSlashes(preview)
     }
 
     private fun matchesFilter(notification: Notification): Boolean = when (val filter = currentFilter) {
@@ -1167,18 +1218,38 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
         lifecycleScope.launch(Dispatchers.IO) {
             InboxActions.acknowledge(applicationContext, repository, notification)
             withContext(Dispatchers.Main) {
-                Toast.makeText(this@MainActivity, getString(R.string.home_acknowledged_toast), Toast.LENGTH_SHORT).show()
+                showUndoSnackbar(getString(R.string.home_acknowledged_snackbar)) {
+                    lifecycleScope.launch(Dispatchers.IO) {
+                        repository.restoreNotificationToActive(notification.id)
+                    }
+                }
             }
         }
     }
 
-    private fun onAcknowledgeAllClick() {
+    private fun onAcknowledgeAllClick(restoreIds: List<String>) {
         lifecycleScope.launch(Dispatchers.IO) {
             InboxActions.acknowledgeAll(applicationContext, repository, null)
             withContext(Dispatchers.Main) {
-                Toast.makeText(this@MainActivity, getString(R.string.home_acknowledged_all_toast), Toast.LENGTH_SHORT).show()
+                showUndoSnackbar(getString(R.string.home_cleared_snackbar)) {
+                    lifecycleScope.launch(Dispatchers.IO) {
+                        restoreIds.forEach { repository.restoreNotificationToActive(it) }
+                    }
+                }
             }
         }
+    }
+
+    /** 5s snackbar with an undo action, anchored above the bottom navigation. */
+    private fun showUndoSnackbar(message: String, onUndo: () -> Unit) {
+        if (isFinishing || isDestroyed) {
+            return
+        }
+        val snackbar = Snackbar.make(findViewById(R.id.home_root), message, Snackbar.LENGTH_LONG)
+        snackbar.duration = UNDO_SNACKBAR_MILLIS
+        snackbar.setAnchorView(bottomNav)
+        snackbar.setAction(R.string.home_undo) { onUndo() }
+        snackbar.show()
     }
 
     /** Overflow menu of the Home header: the same items as the (hidden) toolbar menu. */
@@ -1199,12 +1270,51 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
     }
 
     private fun onClearAllClick() {
+        val now = System.currentTimeMillis() / 1000
+        val restoreIds = activeNotifications
+            .filter { it.snoozedUntil <= now }
+            .map { it.id }
+        if (restoreIds.isEmpty()) {
+            return
+        }
         MaterialAlertDialogBuilder(this)
             .setTitle(R.string.home_clear_all_confirm_title)
-            .setMessage(R.string.home_clear_all_confirm_message)
+            .setMessage(
+                resources.getQuantityString(
+                    R.plurals.home_clear_all_confirm_message,
+                    restoreIds.size,
+                    restoreIds.size
+                )
+            )
             .setNegativeButton(R.string.home_clear_all_confirm_cancel, null)
-            .setPositiveButton(R.string.home_clear_all_confirm_ok) { _, _ -> onAcknowledgeAllClick() }
+            .setPositiveButton(R.string.home_clear_all_confirm_ok) { _, _ -> onAcknowledgeAllClick(restoreIds) }
             .show()
+    }
+
+    /**
+     * Keeps the FAB 16dp above the bottom navigation and gives the scrolling content enough bottom
+     * padding that the last row always scrolls clear of the FAB.
+     */
+    private fun applyHomeInsets() {
+        if (!this::fab.isInitialized || !this::homeContent.isInitialized) {
+            return
+        }
+        val navHeight = bottomNav.height
+        if (navHeight <= 0) {
+            return
+        }
+        val fabHeight = if (fab.height > 0) fab.height else Design.dp(this, FAB_HEIGHT_DP)
+        val clearance = Design.dp(this, FAB_CLEARANCE_DP)
+        (fab.layoutParams as? ConstraintLayout.LayoutParams)?.let { params ->
+            val margin = navHeight + clearance
+            if (params.bottomMargin != margin) {
+                params.bottomMargin = margin
+                fab.layoutParams = params
+            }
+        }
+        homeContent.updatePadding(
+            bottom = navHeight + fabHeight + clearance + Design.dp(this, CONTENT_CLEARANCE_DP)
+        )
     }
 
     /** Extended FAB at the top of the list, 56dp icon-only FAB once the list scrolls down. */
@@ -1336,7 +1446,11 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
         // Home layout metrics (dp)
         private const val FAB_HEIGHT_DP = 56
         private const val FAB_ICON_DP = 22
-        private const val CONTENT_CLEARANCE_DP = 32
+        private const val FAB_CLEARANCE_DP = 16
+        private const val CONTENT_CLEARANCE_DP = 24
+
+        // Undo window of the acknowledge / clear-all snackbars
+        private const val UNDO_SNACKBAR_MILLIS = 5000
 
         // As per documentation: The minimum repeat interval that can be defined is 15 minutes
         // (same as the JobScheduler API), but in practice 15 doesn't work. Using 16 here.

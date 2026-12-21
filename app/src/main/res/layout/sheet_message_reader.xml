@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Message reader bottom sheet. Sheet background, 28dp top corners and the 60% scrim are applied
-     in code (MessageReaderSheet). -->
+     in code (MessageReaderSheet). Everything is wrap_content: the sheet sizes to its content and
+     only the message body scrolls, capped in code at 70% of the screen. -->
 <androidx.constraintlayout.widget.ConstraintLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
@@ -9,8 +10,9 @@
     android:layout_height="wrap_content"
     android:paddingStart="20dp"
     android:paddingEnd="20dp"
-    android:paddingBottom="24dp">
+    android:paddingBottom="16dp">
 
+    <!-- 48dp hit area, 24dp glyph -->
     <ImageButton
         android:id="@+id/reader_close"
         android:layout_width="48dp"
@@ -35,35 +37,11 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="@id/reader_close" />
 
-    <View
-        android:id="@+id/reader_priority_bar"
-        android:layout_width="3dp"
-        android:layout_height="16dp"
-        android:layout_marginTop="8dp"
-        android:background="@drawable/bg_exec_accent_bar"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/reader_close" />
-
-    <TextView
-        android:id="@+id/reader_priority_pill"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:background="@drawable/bg_exec_pill"
-        android:fontFamily="sans-serif-medium"
-        android:paddingStart="8dp"
-        android:paddingTop="3dp"
-        android:paddingEnd="8dp"
-        android:paddingBottom="3dp"
-        android:textSize="11sp"
-        app:layout_constraintBottom_toBottomOf="@id/reader_priority_bar"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintTop_toTopOf="@id/reader_priority_bar" />
-
     <TextView
         android:id="@+id/reader_channel_overline"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginTop="12dp"
+        android:layout_marginTop="4dp"
         android:fontFamily="@font/jetbrains_mono_medium"
         android:letterSpacing="0.09"
         android:maxLines="1"
@@ -72,7 +50,7 @@
         android:textColor="@color/exec_text_metadata"
         android:textSize="11sp"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/reader_priority_bar" />
+        app:layout_constraintTop_toBottomOf="@id/reader_close" />
 
     <!-- Tappable channel chip: 48dp tall, 12dp radius, surface-high fill + trailing chevron. -->
     <LinearLayout
@@ -111,30 +89,56 @@
             app:tint="@color/exec_text_secondary" />
     </LinearLayout>
 
+    <!-- Meta row, two slots: priority badge at the start, timestamp right-aligned. -->
+    <LinearLayout
+        android:id="@+id/reader_meta_row"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/reader_channel_chip">
+
+        <TextView
+            android:id="@+id/reader_priority_pill"
+            android:layout_width="wrap_content"
+            android:layout_height="28dp"
+            android:layout_marginEnd="8dp"
+            android:gravity="center_vertical"
+            android:maxLines="1"
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp"
+            android:fontFamily="@font/jetbrains_mono_medium"
+            android:textSize="12sp" />
+
+        <TextView
+            android:id="@+id/reader_timestamp"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:fontFamily="@font/jetbrains_mono_regular"
+            android:gravity="end"
+            android:maxLines="1"
+            android:textColor="@color/exec_text_metadata"
+            android:textSize="12sp" />
+    </LinearLayout>
+
     <TextView
         android:id="@+id/reader_title"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_marginTop="14dp"
-        android:fontFamily="sans-serif-medium"
+        android:ellipsize="end"
+        android:fontFamily="@font/space_grotesk_medium"
         android:lineSpacingExtra="2dp"
+        android:maxLines="3"
         android:textColor="@color/exec_text_primary"
-        android:textSize="18sp"
+        android:textSize="20sp"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/reader_channel_chip" />
-
-    <TextView
-        android:id="@+id/reader_timestamp"
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="6dp"
-        android:fontFamily="monospace"
-        android:textColor="@color/exec_text_metadata"
-        android:textSize="12sp"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/reader_title" />
+        app:layout_constraintTop_toBottomOf="@id/reader_meta_row" />
 
     <HorizontalScrollView
         android:id="@+id/reader_tags_scroll"
@@ -144,7 +148,7 @@
         android:scrollbars="none"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/reader_timestamp">
+        app:layout_constraintTop_toBottomOf="@id/reader_title">
 
         <LinearLayout
             android:id="@+id/reader_tags"
@@ -153,14 +157,16 @@
             android:orientation="horizontal" />
     </HorizontalScrollView>
 
+    <!-- 0dp + wrap default: sizes to the message, capped by the max height applied in code -->
     <ScrollView
         android:id="@+id/reader_message_scroll"
         android:layout_width="0dp"
-        android:layout_height="wrap_content"
+        android:layout_height="0dp"
         android:layout_marginTop="14dp"
         android:minHeight="72dp"
         android:scrollbars="vertical"
         app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintHeight_default="wrap"
         app:layout_constraintHeight_max="360dp"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@id/reader_tags_scroll">
@@ -206,7 +212,10 @@
             style="@style/Widget.Material3.Button.TextButton"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
             android:minHeight="48dp"
+            android:minWidth="48dp"
             android:textAllCaps="false"
             android:textColor="@color/exec_text_primary"
             android:textSize="13sp"
@@ -261,6 +270,7 @@
             android:insetTop="0dp"
             android:insetBottom="0dp"
             android:minHeight="48dp"
+            android:minWidth="48dp"
             android:text="@string/exec_reader_copy"
             android:textAllCaps="false"
             android:textColor="@color/exec_text_primary"
@@ -279,6 +289,7 @@
             android:insetTop="0dp"
             android:insetBottom="0dp"
             android:minHeight="48dp"
+            android:minWidth="48dp"
             android:text="@string/exec_reader_share"
             android:textAllCaps="false"
             android:textColor="@color/exec_text_primary"

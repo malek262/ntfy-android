@@ -175,4 +175,15 @@ class BehaviorSettingsLogicTest {
         assertEquals(1, BehaviorSettingsLogic.readyPermissionCount(false, false, true))
         assertEquals(0, BehaviorSettingsLogic.readyPermissionCount(false, false, false))
     }
+
+    // --- isPermissionSetComplete() ---
+
+    @Test
+    fun permissionSetIsOnlyCompleteAtThree() {
+        assertEquals(3, BehaviorSettingsLogic.PERMISSION_TOTAL)
+        assertFalse(BehaviorSettingsLogic.isPermissionSetComplete(0))
+        assertFalse(BehaviorSettingsLogic.isPermissionSetComplete(1))
+        assertFalse(BehaviorSettingsLogic.isPermissionSetComplete(2))
+        assertTrue(BehaviorSettingsLogic.isPermissionSetComplete(3))
+    }
 }

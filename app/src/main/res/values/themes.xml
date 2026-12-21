@@ -141,10 +141,10 @@
 
     <!-- Full-screen alert takeover -->
     <style name="ExecAlertTheme" parent="AppTheme">
-        <item name="android:windowBackground">@color/exec_background</item>
+        <item name="android:windowBackground">@drawable/alert_surface_emergency</item>
         <item name="android:windowShowWallpaper">false</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
-        <item name="android:navigationBarColor">@color/exec_background</item>
+        <item name="android:navigationBarColor">#1A0709</item>
         <item name="android:windowLightStatusBar">false</item>
     </style>
 </resources>

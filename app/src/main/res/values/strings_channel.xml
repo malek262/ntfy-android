@@ -36,11 +36,11 @@
     <string name="channel_options_accent_label">Accent color</string>
     <string name="channel_options_accent_default">Default</string>
     <string name="channel_options_auto_clear_label">Auto-clear override</string>
-    <string name="channel_options_auto_clear_global">Use global</string>
+    <string name="channel_options_auto_clear_global">Use app default (%1$s)</string>
     <string name="channel_options_auto_clear_on_open">Auto-clear on open</string>
     <string name="channel_options_auto_clear_manual">Require manual acknowledge</string>
     <string name="channel_options_alert_mode_label">Screen wake &amp; alert mode</string>
-    <string name="channel_options_alert_mode_global">Use global</string>
+    <string name="channel_options_alert_mode_global">Use app default (%1$s)</string>
     <string name="channel_options_alert_mode_always_wake">Always wake</string>
     <string name="channel_options_alert_mode_full_screen">Full-screen only</string>
     <string name="channel_options_alert_mode_silent">Silent</string>
@@ -50,5 +50,15 @@
     <string name="channel_options_option_selected_description">Selected</string>
     <string name="channel_options_cancel">Cancel</string>
     <string name="channel_options_save">Save</string>
+
+    <!-- Reset and unsubscribe (M16) -->
+    <string name="channel_options_reset">Reset to defaults</string>
+    <string name="channel_options_reset_description">Reset every field of this channel to the app default</string>
+    <string name="channel_options_unsubscribe">Unsubscribe</string>
+    <string name="channel_options_unsubscribe_description">Unsubscribe from this channel</string>
+    <string name="channel_options_unsubscribe_confirm_title">Unsubscribe from this channel?</string>
+    <string name="channel_options_unsubscribe_confirm_message">You will stop receiving notifications from this topic. Its messages are removed from this device.</string>
+    <string name="channel_options_unsubscribe_confirm_positive">Unsubscribe</string>
+    <string name="channel_options_unsubscribe_confirm_negative">Cancel</string>
 
 </resources>

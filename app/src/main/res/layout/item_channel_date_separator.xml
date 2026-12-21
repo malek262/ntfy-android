@@ -12,7 +12,7 @@
     android:ellipsize="end"
     android:textSize="11sp"
     android:textFontWeight="600"
-    android:fontFamily="sans-serif-medium"
+    android:fontFamily="@font/jetbrains_mono_medium"
     android:textAllCaps="true"
     android:letterSpacing="0.08"
     android:textColor="@color/exec_text_metadata" />
