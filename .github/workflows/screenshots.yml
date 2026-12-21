@@ -2,6 +2,9 @@ name: Screenshots (emulator)
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - 'feat/**'
 
 concurrency:
   group: screenshots-${{ github.ref }}
