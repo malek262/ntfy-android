@@ -755,7 +755,7 @@ class DetailActivity : AppCompatActivity(), NotificationFragment.NotificationSet
             val subscription = repository.getSubscription(subscriptionId) ?: return@launch
             subscriptionMutedUntil = subscription.mutedUntil
             subscriptionDisplayName = displayName(appBaseUrl, subscription)
-            if (this::adapter.isInitialized) {
+            if (this@DetailActivity::adapter.isInitialized) {
                 adapter.channelName = subscriptionDisplayName
             }
 
