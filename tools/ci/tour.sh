@@ -58,7 +58,7 @@ shot 01-home-all 3
 $UI tap-text "Important" || dump_logs home-important
 shot 02-home-important 2
 
-$UI tap-contains "demo-notvery" || dump_logs home-channel
+$UI tap-id-contains home_tab_label "demo-urgent" || dump_logs home-channel
 shot 03-home-channel-tab 2
 
 echo "== Message reader"
