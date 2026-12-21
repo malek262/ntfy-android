@@ -53,7 +53,7 @@ class DemoSeedActivity : Activity() {
             else -> Intent(this, MainActivity::class.java)
         }
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
-        startActivity(intent)
+        applicationContext.startActivity(intent)
     }
 
     private suspend fun seed(repository: Repository) {
@@ -63,6 +63,13 @@ class DemoSeedActivity : Activity() {
             }
         }
         notifications().forEach { repository.addNotification(it) }
+        // The demo message ids are synthetic, and the server rejects them as a `since` value.
+        // Starting from "all" keeps the connection alive so the status pill shows Live.
+        subscriptions().forEach { subscription ->
+            repository.getSubscription(subscription.baseUrl, subscription.topic)?.let { existing ->
+                repository.updateSubscription(existing.copy(lastNotificationId = null))
+            }
+        }
     }
 
     private fun subscriptions(): List<Subscription> = listOf(

@@ -58,6 +58,6 @@ jobs:
           name: ntfy-android-screenshots
           path: |
             artifacts/screenshots/*.png
-            artifacts/logs/*.txt
+            artifacts/logs/*
           if-no-files-found: warn
           retention-days: 14

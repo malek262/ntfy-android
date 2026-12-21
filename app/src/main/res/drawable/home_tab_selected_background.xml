@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Selected state of a channel tab: a 3dp accent bar along the bottom edge of the tab row.
+     Drawn as a background so it can never widen the wrap_content tab. -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:gravity="bottom" android:height="3dp">
+        <shape android:shape="rectangle">
+            <solid android:color="@color/exec_accent" />
+        </shape>
+    </item>
+</layer-list>

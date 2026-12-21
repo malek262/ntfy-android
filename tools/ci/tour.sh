@@ -30,16 +30,24 @@ dump_logs() {
     adb shell dumpsys activity activities | grep -m5 -E "ResumedActivity|mFocusedApp" >"$LOGS/activity-$1.txt" 2>&1 || true
 }
 
+dump_ui() {
+    adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
+    adb shell cat /sdcard/ui.xml >"$LOGS/ui-$1.xml" 2>/dev/null || true
+}
+
 shot() {
     sleep "${2:-2}"
     adb exec-out screencap -p >"$OUT/$1.png"
+    dump_ui "$1"
     echo "captured $1"
 }
 
 start() {
     echo "-- am start $1"
-    adb shell am start -W -n "$PKG/io.heckel.ntfy.debug.DemoSeedActivity" --es screen "$1" 2>&1 | tail -5
-    sleep 3
+    adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+    sleep 1
+    adb shell am start -W -n "$PKG/io.heckel.ntfy.debug.DemoSeedActivity" --es screen "$1" 2>&1 | tail -3
+    sleep 4
 }
 
 echo "== Home"
@@ -54,13 +62,14 @@ $UI tap-contains "opencode-notvery" || dump_logs home-channel
 shot 03-home-channel-tab 2
 
 echo "== Message reader"
-$UI tap-id home_row_content || adb shell input tap 540 900
+$UI tap-id home_row_meta || adb shell input tap 540 900
 shot 04-message-reader 3
 adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
 sleep 1
 
 echo "== Channel screen"
 start detail
+$UI wait-text "History" || dump_logs channel
 shot 05-channel-active 3
 
 $UI tap-text "History" || dump_logs channel-history

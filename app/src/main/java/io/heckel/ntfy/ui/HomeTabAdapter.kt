@@ -23,7 +23,7 @@ object HomeTabBinder {
         val dot = itemView.findViewById<View>(R.id.home_tab_dot)
         val label = itemView.findViewById<TextView>(R.id.home_tab_label)
         val count = itemView.findViewById<TextView>(R.id.home_tab_count)
-        val bar = itemView.findViewById<View>(R.id.home_tab_bar)
+        val row = itemView.findViewById<View>(R.id.home_tab_row)
 
         label.text = tab.label
         label.setTextColor(
@@ -45,7 +45,8 @@ object HomeTabBinder {
             if (tab.selected) Design.textPrimary(context) else Design.textMetadata(context)
         )
 
-        bar.isVisible = tab.selected
+        // Drawn as a background: a match_parent indicator view would stretch the wrap_content tab
+        row.setBackgroundResource(if (tab.selected) R.drawable.home_tab_selected_background else 0)
 
         itemView.setOnClickListener { onClick(tab) }
     }
