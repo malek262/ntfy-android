@@ -62,6 +62,14 @@ start() {
     sleep 4
 }
 
+resize() {
+    # Avoid resizing an active immersive window while the renderer is still drawing it.
+    adb shell am force-stop "$PKG" || exit 1
+    adb shell wm size "$1" || exit 1
+    adb shell settings put system font_scale "$2" || exit 1
+    sleep 2
+}
+
 echo "== Home"
 start home
 $UI wait-id home_search_input || dump_logs home
@@ -152,18 +160,6 @@ start alert
 shot 16-alert-preview 2
 start alert-ar
 shot 28-alert-arabic 2
-adb shell wm size 880x1760
-adb shell settings put system font_scale 2.0
-start alert
-shot 17-alert-large-type 2
-$UI reveal-id alert_meta_time || dump_logs alert-time
-shot 19-alert-large-end 1
-start alert-ar
-shot 29-alert-large-arabic 1
-$UI reveal-id alert_meta_time || dump_logs alert-arabic-time
-shot 30-alert-large-arabic-end 1
-adb shell settings put system font_scale 1.0
-adb shell wm size reset
 
 echo "== Compact inbox and bottom boundaries"
 start behavior
@@ -174,18 +170,28 @@ start home
 shot 31-compact-inbox 2
 $UI reveal-id home_footer || dump_logs last-row
 shot 32-inbox-bottom 1
-adb shell wm size 880x1540
+resize 880x1540 1.0
 start detail
 $UI tap-id detail_channel_customize || dump_logs narrow-options
 $UI reveal-id channel_options_unsubscribe || dump_logs narrow-unsubscribe
 shot 33-narrow-options 1
-adb shell settings put system font_scale 2.0
+echo "== Large type and mixed-direction content"
+adb shell am force-stop "$PKG"
+adb shell settings put system font_scale 2.0 || exit 1
 start long-alert
 shot 34-long-mixed-alert 1
 $UI reveal-id alert_meta_time || dump_logs long-alert-end
 shot 35-long-mixed-end 1
-adb shell settings put system font_scale 1.0
-adb shell wm size reset
+resize 880x1760 2.0
+start alert
+shot 17-alert-large-type 2
+$UI reveal-id alert_meta_time || dump_logs alert-time
+shot 19-alert-large-end 1
+start alert-ar
+shot 29-alert-large-arabic 1
+$UI reveal-id alert_meta_time || dump_logs alert-arabic-time
+shot 30-alert-large-arabic-end 1
+resize reset 1.0
 
 adb logcat -d -t 1500 >"$LOGS/logcat-final.txt" 2>&1 || true
 adb logcat -d -b crash >"$LOGS/crash-final.txt" 2>&1 || true

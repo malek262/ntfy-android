@@ -51,7 +51,10 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: ./gradlew :app:assembleFdroidDebug :app:assembleFdroidRelease --stacktrace
+        # Both KSP variants export the same Room schema. Finish the first write before the second reads it.
+        run: |
+          ./gradlew :app:assembleFdroidDebug --stacktrace
+          ./gradlew :app:assembleFdroidRelease --stacktrace
 
       - name: Unit tests
         run: ./gradlew :app:testFdroidDebugUnitTest --stacktrace
