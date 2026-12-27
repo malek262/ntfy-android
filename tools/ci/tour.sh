@@ -7,6 +7,7 @@ PKG=io.heckel.ntfy.debug
 OUT=artifacts/screenshots
 LOGS=artifacts/logs
 UI="python3 tools/ci/ui.py"
+MODE=${1:-all}
 
 mkdir -p "$OUT" "$LOGS"
 
@@ -70,6 +71,7 @@ resize() {
     sleep 2
 }
 
+if [[ $MODE != narrow ]]; then
 echo "== Home"
 start home
 $UI wait-id home_search_input || dump_logs home
@@ -170,6 +172,9 @@ start home
 shot 31-compact-inbox 2
 $UI reveal-id home_footer || dump_logs last-row
 shot 32-inbox-bottom 1
+fi
+
+if [[ $MODE != standard ]]; then
 resize 880x1540 1.0
 start detail
 $UI tap-id detail_channel_customize || dump_logs narrow-options
@@ -192,10 +197,11 @@ shot 29-alert-large-arabic 1
 $UI reveal-id alert_meta_time || dump_logs alert-arabic-time
 shot 30-alert-large-arabic-end 1
 resize reset 1.0
+fi
 
-adb logcat -d -t 1500 >"$LOGS/logcat-final.txt" 2>&1 || true
-adb logcat -d -b crash >"$LOGS/crash-final.txt" 2>&1 || true
+adb logcat -d -t 1500 >"$LOGS/logcat-$MODE.txt" 2>&1 || true
+adb logcat -d -b crash >"$LOGS/crash-$MODE.txt" 2>&1 || true
 
 echo "== Done"
 ls -la "$OUT"
-python3 tools/ci/verify_tour.py
+if [[ $MODE == all ]]; then python3 tools/ci/verify_tour.py; fi

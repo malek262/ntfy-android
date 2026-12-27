@@ -64,7 +64,8 @@ def center(node: ET.Element):
 
 
 def reveal(kind: str, value: str) -> None:
-    for _ in range(7):
+    # A 320dp-wide sheet can require more than seven short swipes to reach its last row.
+    for _ in range(14):
         root = dump()
         containers = [n for n in root.iter('node') if n.get('scrollable') == 'true'
                       and n.get('class', '').endswith('ScrollView')]

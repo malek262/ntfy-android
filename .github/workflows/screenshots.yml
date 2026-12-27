@@ -32,7 +32,7 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
 
       - name: Build the debug APK
-        run: ./gradlew :app:assembleFdroidDebug --stacktrace
+        run: ./gradlew :app:assembleFdroidDebug --no-daemon --stacktrace
 
       - name: Enable KVM
         run: |
@@ -40,7 +40,19 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      - name: Run the screenshot tour
+      - name: Capture narrow screens and scaled alerts
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: default
+          arch: x86_64
+          profile: pixel_5
+          avd-name: narrow
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader -feature -Vulkan -no-snapshot -noaudio -no-boot-anim -camera-back none
+          script: bash tools/ci/tour.sh narrow
+
+      - name: Capture inbox, settings and normal alerts
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
@@ -49,7 +61,10 @@ jobs:
           profile: pixel_5
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader -feature -Vulkan -no-snapshot -noaudio -no-boot-anim -camera-back none
-          script: bash tools/ci/tour.sh
+          script: bash tools/ci/tour.sh standard
+
+      - name: Verify both screenshot sets
+        run: python3 tools/ci/verify_tour.py
 
       - name: Upload screenshots
         if: always()
