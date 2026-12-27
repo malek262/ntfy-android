@@ -17,8 +17,8 @@ android {
         minSdkVersion 26
         targetSdkVersion 36
 
-        versionCode 64
-        versionName "1.26.0"
+        versionCode 65
+        versionName "1.26.1"
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
 
@@ -34,6 +34,10 @@ android {
 
     signingConfigs {
         release {
+            // Keep one signing identity for both legacy installer checks and modern Android.
+            enableV1Signing = true
+            enableV2Signing = true
+            enableV3Signing = true
             // Signed on CI when a keystore is provided (see .github/workflows/android.yml); unsigned otherwise
             def keystorePath = System.getenv("ANDROID_KEYSTORE_PATH")
             if (keystorePath) {
@@ -44,6 +48,12 @@ android {
             }
         }
     }
+
+    packaging {
+        // Extract the GIF library during installation instead of mapping it directly from the APK.
+        jniLibs.useLegacyPackaging = true
+    }
+
     buildTypes {
         release {
             minifyEnabled false
