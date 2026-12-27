@@ -79,7 +79,7 @@ shot 06-channel-history 2
 
 $UI tap-id detail_channel_customize || dump_logs channel-options
 shot 07-channel-options 3
-$UI scroll 1100
+$UI reveal-id channel_options_unsubscribe || dump_logs channel-options-more
 shot 13-channel-options-more 1
 adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
 sleep 1
@@ -96,8 +96,10 @@ echo "== Behavior"
 start behavior
 $UI wait-id settings_chip_label || dump_logs behavior
 shot 08-behavior 3
-$UI scroll 900 || true
+$UI reveal-text P2 || dump_logs priority-rules
 shot 09-behavior-priority-rules 2
+$UI reveal-text System || dump_logs time-format
+shot 18-behavior-inbox 1
 
 echo "== Urgent full-screen alert"
 start home
@@ -114,6 +116,8 @@ adb shell wm size 880x1760
 adb shell settings put system font_scale 2.0
 start alert
 shot 17-alert-large-type 2
+$UI reveal-id alert_meta_time || dump_logs alert-time
+shot 19-alert-large-end 1
 adb shell settings put system font_scale 1.0
 adb shell wm size reset
 

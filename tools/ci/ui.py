@@ -8,6 +8,7 @@ Usage:
   ui.py wait-id <resource-id-suffix>    wait until such a node exists (no tap)
   ui.py wait-text <exact text>          wait until a node with that text exists (no tap)
   ui.py scroll <dy>                     swipe up (positive) or down (negative) by dy pixels
+  ui.py reveal-id|reveal-text <value>   scroll until the target is clear of the viewport edges
   ui.py tap-id-contains <id> <text>     tap the node whose resource-id ends with <id> and whose text contains <text>
 """
 import re
@@ -58,6 +59,29 @@ def center(node: ET.Element):
     return (x1 + x2) // 2, (y1 + y2) // 2
 
 
+def reveal(kind: str, value: str) -> None:
+    for _ in range(7):
+        root = dump()
+        containers = [n for n in root.iter('node') if n.get('scrollable') == 'true'
+                      and n.get('class', '').endswith('ScrollView')]
+        if not containers:
+            if find(root, kind, value) is not None:
+                return
+            raise SystemExit(f'No scrollable viewport for {value}')
+        viewport = containers[0]
+        left, top, right, bottom = map(int, BOUNDS.fullmatch(viewport.get('bounds')).groups())
+        target = find(viewport, kind, value)
+        if target is not None:
+            _, y1, _, y2 = map(int, BOUNDS.fullmatch(target.get('bounds')).groups())
+            if top < y1 and y2 < bottom:
+                return
+        x = str((left + right) // 2)
+        height = bottom - top
+        adb('shell', 'input', 'swipe', x, str(bottom - height // 5), x, str(top + height // 4), '530')
+        time.sleep(0.6)
+    raise SystemExit(f'Could not reveal {kind}={value!r}')
+
+
 def wait(kind: str, value: str, timeout: float = 20.0, text: str = ""):
     deadline = time.time() + timeout
     while time.time() < deadline:
@@ -71,6 +95,9 @@ def wait(kind: str, value: str, timeout: float = 20.0, text: str = ""):
 def main() -> None:
     command, value = sys.argv[1], sys.argv[2]
     text = sys.argv[3] if len(sys.argv) > 3 else ""
+    if command.startswith('reveal-'):
+        reveal(command[7:], value)
+        return
     if command == "scroll":
         dy = int(value)
         adb("shell", "input", "swipe", "540", "1400", "540", str(1400 - dy), "300")
