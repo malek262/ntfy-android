@@ -2,6 +2,7 @@
 """Tiny UIAutomator helper for the screenshot tour.
 
 Usage:
+  ui.py dump <path>                     save a fresh, validated UI hierarchy
   ui.py tap-id <resource-id-suffix>     tap the centre of the first node whose resource-id ends with the value
   ui.py tap-text <exact text>           tap the centre of the first node with that text
   ui.py tap-contains <substring>        tap the centre of the first node whose text contains the value
@@ -11,6 +12,7 @@ Usage:
   ui.py reveal-id|reveal-text <value>   scroll until the target is clear of the viewport edges
   ui.py tap-id-contains <id> <text>     tap the node whose resource-id ends with <id> and whose text contains <text>
 """
+from pathlib import Path
 import re
 import subprocess
 import sys
@@ -22,14 +24,16 @@ BOUNDS = re.compile(r"\[(\d+),(\d+)]\[(\d+),(\d+)]")
 
 
 def adb(*args: str) -> str:
-    result = subprocess.run(["adb", *args], capture_output=True, text=True)
-    return result.stdout
+    try:
+        result = subprocess.run(["adb", *args], capture_output=True, text=True, timeout=25)
+    except subprocess.TimeoutExpired:
+        raise SystemExit(f"adb timed out: {args}")
+    return result.stdout if result.returncode == 0 else ''
 
 
 def dump() -> ET.Element:
     for _ in range(5):
-        adb("shell", "uiautomator", "dump", DUMP_PATH)
-        xml = adb("shell", "cat", DUMP_PATH)
+        xml = adb("shell", f"rm -f {DUMP_PATH} && uiautomator dump {DUMP_PATH} >/dev/null && cat {DUMP_PATH}")
         if xml.strip().startswith("<?xml"):
             try:
                 return ET.fromstring(xml)
@@ -94,6 +98,9 @@ def wait(kind: str, value: str, timeout: float = 20.0, text: str = ""):
 
 def main() -> None:
     command, value = sys.argv[1], sys.argv[2]
+    if command == 'dump':
+        ET.ElementTree(dump()).write(Path(value), encoding='utf-8', xml_declaration=True)
+        return
     text = sys.argv[3] if len(sys.argv) > 3 else ""
     if command.startswith('reveal-'):
         reveal(command[7:], value)

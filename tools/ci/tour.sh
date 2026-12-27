@@ -10,9 +10,15 @@ UI="python3 tools/ci/ui.py"
 
 mkdir -p "$OUT" "$LOGS"
 
+# A disconnected emulator can leave even logcat -d waiting indefinitely.
+adb() {
+    timeout --kill-after=5s 40s adb "$@"
+}
+
 APK=$(ls app/build/outputs/apk/fdroid/debug/*.apk | head -1)
 echo "Installing $APK"
-adb install -r "$APK" >/dev/null
+adb install -r "$APK" >/dev/null || exit 1
+adb shell wm density || exit 1
 
 adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 || true
 adb shell dumpsys deviceidle whitelist +"$PKG" >/dev/null 2>&1 || true
@@ -27,21 +33,25 @@ adb logcat -c >/dev/null 2>&1 || true
 
 dump_logs() {
     echo "!! $1"
+    adb get-state || exit 1
     adb logcat -d -b crash >"$LOGS/crash-$1.txt" 2>&1 || true
     adb logcat -d -t 800 >"$LOGS/logcat-$1.txt" 2>&1 || true
     adb shell dumpsys activity activities | grep -m5 -E "ResumedActivity|mFocusedApp" >"$LOGS/activity-$1.txt" 2>&1 || true
 }
 
-dump_ui() {
-    adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true
-    adb shell cat /sdcard/ui.xml >"$LOGS/ui-$1.xml" 2>/dev/null || true
-}
-
 shot() {
     sleep "${2:-2}"
-    adb exec-out screencap -p >"$OUT/$1.png"
-    dump_ui "$1"
-    echo "captured $1"
+    for attempt in 1 2; do
+        if adb exec-out screencap -p >"$OUT/$1.png" && test -s "$OUT/$1.png" &&
+            $UI dump "$LOGS/ui-$1.xml"; then
+            echo "captured $1"
+            return
+        fi
+        echo "Capture $1 failed on attempt $attempt" >&2
+        if [[ $attempt == 1 ]]; then adb wait-for-device || break; fi
+    done
+    dump_logs "$1"
+    exit 1
 }
 
 start() {

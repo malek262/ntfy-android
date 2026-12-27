@@ -30,7 +30,12 @@ def check_actions(index):
     nodes = screen(index)[2]
     by_id = {node.get('resource-id', '').split('/')[-1]: node for node in nodes}
     controls = [by_id[name] for name in ('alert_silence', 'alert_acknowledge')]
-    labels = [next(n for n in nodes if n.get('text') == label) for label in ('Silence', 'Acknowledge')]
+    labels = [by_id[name] for name in ('alert_silence_label', 'alert_acknowledge_label')]
+    assert [n.get('text') for n in labels] == ['Silence', 'Acknowledge'], index
+    for control, label in zip(controls, labels):
+        l, t, r, b = bounds(control)
+        x1, y1, x2, y2 = bounds(label)
+        assert l <= x1 < x2 <= r and t < y1 < y2 < b, (index, 'clipped label', bounds(label))
     heights = [bounds(n)[3] - bounds(n)[1] for n in labels]
     assert max(heights) <= 1.2 * min(heights), (index, 'wrapped action', heights)
     a, b = map(bounds, controls)
@@ -39,6 +44,17 @@ def check_actions(index):
     assert bounds(by_id['alert_scroll'])[3] <= min(a[1], b[1])
     return a, b
 
+
+def check_message_end(index):
+    _, top, _, bottom = bounds(element(index, 'alert_scroll'))
+    _, y1, _, y2 = bounds(element(index, 'alert_message'))
+    _, t1, _, t2 = bounds(element(index, 'alert_meta_time'))
+    assert top <= y1 < y2 < t1 < t2 < bottom, (index, 'end of message outside viewport')
+
+
+for index in range(1, 36):
+    png = next(Path('artifacts/screenshots').glob(f'{index:02d}-*.png')).read_bytes()
+    assert png.startswith(b'\x89PNG\r\n\x1a\n') and png.endswith(b'IEND\xaeB`\x82'), (index, 'incomplete PNG')
 
 for index, expected in {
     1: 'home_pinned_card', 2: 'home_pinned_card', 3: 'home_channel_filter',
@@ -62,7 +78,13 @@ assert large == check_actions(19)
 assert check_actions(29) == check_actions(30)
 assert check_actions(34) == check_actions(35)
 assert 'تعذّر نشر' in screen(34)[1] and 'demo-notveryimportant' in screen(34)[1]
-assert 'alert_meta_time' in screen(35)[0] and '12:45 UTC' in screen(35)[1]
+assert element(34, 'alert_scroll').get('scrollable') == 'true'
+assert 'alert_meta_time' not in screen(34)[0] and 'alert_channel_name' not in screen(35)[0]
+mixed = element(35, 'alert_message').get('text')
+assert all(part in mixed for part in ('api-gateway', 'feat/checkout-3.7', '192.0.2.14:443',
+                                      '503 (Service unavailable)', 'ثلاث محاولات', '12:45 UTC'))
+for index in (10, 16, 19, 28, 30, 35):
+    check_message_end(index)
 assert 'توقّف الخادم' in screen(28)[1] and 'توقّف الخادم' in screen(29)[1]
 assert 'alert_message' in screen(17)[0] and 'alert_message' in screen(29)[0]
 _, large_text, large_nodes = screen(17)
@@ -99,4 +121,4 @@ for index in (10, 16, 17, 19, 28, 29, 30, 34, 35):
                 if n.get('clickable') == 'true' and n.get('package') == 'io.heckel.ntfy.debug'}
     assert controls == {'alert_silence', 'alert_acknowledge'}, (index, controls)
     assert not any(label in text for label in ('Show details', 'bypass active', 'takeover'))
-print('Verified inbox counts, channel isolation, reader, options, settings, and alert actions.')
+print('Verified 35 captures, inbox counts, channel isolation, reader, options, settings, alert actions and message ends.')
