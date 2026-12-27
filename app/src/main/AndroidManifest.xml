@@ -88,6 +88,8 @@
                 android:showOnLockScreen="true"
                 android:turnScreenOn="true"
                 android:theme="@style/ExecAlertTheme" />
+        <activity android:name=".ui.HistoryActivity" android:exported="false"
+            android:parentActivityName=".ui.MainActivity" />
         <!-- Customization & behavior settings -->
         <activity
                 android:name=".ui.BehaviorSettingsActivity"

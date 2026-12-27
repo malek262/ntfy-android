@@ -25,6 +25,7 @@ import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
 import com.google.android.material.button.MaterialButton
+import com.google.android.material.snackbar.Snackbar
 import io.heckel.ntfy.R
 import io.heckel.ntfy.app.Application
 import io.heckel.ntfy.db.Action
@@ -45,6 +46,7 @@ import io.heckel.ntfy.util.splitTags
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.lang.ref.WeakReference
 
 /**
  * Full-message reader. Shows the complete, un-truncated message with channel name, exact
@@ -56,7 +58,7 @@ import kotlinx.coroutines.withContext
 class MessageReaderSheet : BottomSheetDialogFragment() {
     private val repository by lazy { Repository.getInstance(requireContext()) }
     private var notificationId: String? = null
-    private var acknowledged = false
+    private var actionSubmitted = false
     private var autoClearOnOpen = false
 
     private lateinit var priorityPill: TextView
@@ -103,7 +105,11 @@ class MessageReaderSheet : BottomSheetDialogFragment() {
         serverActionsScroll = view.findViewById(R.id.reader_server_actions_scroll)
         serverActions = view.findViewById(R.id.reader_server_actions)
 
-        closeButton.setOnClickListener { dismiss() }
+        closeButton.setOnClickListener {
+            acknowledgeOnUserClose()
+            dismiss()
+        }
+        view.findViewById<View>(R.id.reader_keep_active).setOnClickListener { dismiss() }
         if (resources.configuration.fontScale > 1.25f || resources.configuration.screenWidthDp < 360) {
             listOf(copyButton to R.drawable.ic_content_copy_white_24dp, shareButton to R.drawable.reader_ic_share).forEach { (button, icon) ->
                 button.contentDescription = button.text
@@ -147,7 +153,7 @@ class MessageReaderSheet : BottomSheetDialogFragment() {
                 dismissAllowingStateLoss()
                 return@launch
             }
-            autoClearOnOpen = loaded.third
+            autoClearOnOpen = loaded.third && !loaded.first.isArchived && !loaded.first.isAcknowledged
             bind(loaded.first, loaded.second)
         }
     }
@@ -176,18 +182,43 @@ class MessageReaderSheet : BottomSheetDialogFragment() {
         }
     }
 
-    override fun onDismiss(dialog: DialogInterface) {
-        super.onDismiss(dialog)
-        val id = notificationId
-        if (id == null || !autoClearOnOpen || acknowledged) {
-            return
-        }
-        // "Auto-clear on open": the user finished viewing the message, move it to history
-        val app = context?.applicationContext as? Application ?: return
+    // Back, outside tap and swipe cancel the dialog. Fragment recreation and channel navigation
+    // only dismiss it, so neither can acknowledge a message implicitly.
+    override fun onCancel(dialog: DialogInterface) {
+        acknowledgeOnUserClose()
+        super.onCancel(dialog)
+    }
+
+    private fun acknowledgeOnUserClose() {
+        if (autoClearOnOpen) updateMessage(restore = false)
+    }
+
+    private fun updateMessage(restore: Boolean) {
+        val id = notificationId ?: return
+        val host = WeakReference(activity ?: return)
+        val app = requireContext().applicationContext as Application
+        if (actionSubmitted) return
+        actionSubmitted = true
         app.ioScope.launch {
-            val notification = repository.getNotification(id) ?: return@launch
-            if (!notification.isArchived) {
-                InboxActions.acknowledge(app, repository, notification)
+            val repo = app.repository
+            val result = try {
+                val current = repo.getNotification(id) ?: return@launch
+                if (current.deleted || current.isArchived != restore) return@launch
+                if (restore) repo.restoreNotificationToActive(id) else InboxActions.acknowledge(app, repo, current)
+                if (restore) R.string.reader_restored else R.string.exec_acknowledged_toast
+            } catch (e: Exception) {
+                Log.w(TAG, "Could not update message: ${e.message}")
+                R.string.reader_mutation_error
+            }
+            withContext(Dispatchers.Main) {
+                val owner = host.get() ?: return@withContext
+                if (owner.isFinishing || owner.isDestroyed) return@withContext
+                val bar = Snackbar.make(owner.findViewById(android.R.id.content), result, Snackbar.LENGTH_LONG)
+                owner.findViewById<View>(R.id.home_bottom_nav)?.let { bar.setAnchorView(it) }
+                if (result == R.string.exec_acknowledged_toast) bar.setAction(R.string.home_undo) {
+                    app.ioScope.launch { repo.restoreNotificationToActive(id) }
+                }
+                bar.show()
             }
         }
     }
@@ -221,20 +252,26 @@ class MessageReaderSheet : BottomSheetDialogFragment() {
             subscription?.topic.orEmpty(), notification.priority)
         title.text = content.title
         title.isVisible = !content.title.isNullOrBlank()
-        acknowledgeButton.isVisible = !notification.isArchived && !notification.isAcknowledged
+        acknowledgeButton.setText(if (notification.isArchived) R.string.reader_restore else R.string.exec_reader_acknowledge)
+        view?.findViewById<View>(R.id.reader_auto_notice)?.isVisible = autoClearOnOpen
+        closeButton.contentDescription = getString(when {
+            notification.isArchived -> R.string.exec_reader_close_description
+            autoClearOnOpen -> R.string.reader_close_auto
+            else -> R.string.reader_close_manual
+        })
         view?.findViewById<TextView>(R.id.reader_status)?.apply {
-            isVisible = autoClearOnOpen || !acknowledgeButton.isVisible
+            isVisible = !autoClearOnOpen
             setText(when {
                 notification.isAcknowledged -> R.string.channel_acknowledged
                 notification.isArchived -> R.string.channel_archived
-                else -> R.string.channel_reader_auto_hint
+                else -> R.string.reader_manual_hint
             })
         }
         timestamp.text = Design.formatExact(context, notification.timestamp)
 
         // Single-character tags read as a close button and are dropped
         val tagList = MessagePreview.visibleTags(splitTags(notification.tags)).take(MAX_TAGS)
-        tagsScroll.isVisible = tagList.isNotEmpty()
+        tagsScroll.visibility = if (tagList.isNotEmpty()) View.VISIBLE else View.INVISIBLE
         tags.removeAllViews()
         tagList.forEach { tag ->
             tags.addView(ChannelBadgeKit.tagChip(context, tag, marginEndDp = 6))
@@ -245,6 +282,7 @@ class MessageReaderSheet : BottomSheetDialogFragment() {
         message.autoLinkMask = 0
         message.isVisible = content.details.isNotBlank()
         MarkwonFactory.createForMessage(context).setMarkdown(message, content.displayDetails)
+        alignMessageDetails(title, message, content)
 
         bindAttachment(notification)
         bindActions(notification)
@@ -289,12 +327,7 @@ class MessageReaderSheet : BottomSheetDialogFragment() {
     private fun bindActions(notification: Notification) {
         val context = requireContext()
         acknowledgeButton.setOnClickListener {
-            acknowledged = true
-            val app = context.applicationContext
-            (app as? Application)?.ioScope?.launch {
-                InboxActions.acknowledge(app, repository, notification)
-            }
-            Toast.makeText(context, R.string.exec_acknowledged_toast, Toast.LENGTH_SHORT).show()
+            updateMessage(restore = notification.isArchived)
             dismiss()
         }
         copyButton.setOnClickListener {

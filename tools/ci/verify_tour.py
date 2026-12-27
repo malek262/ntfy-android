@@ -1,6 +1,7 @@
 """Check captured screens and the two alert actions against the local demo data."""
 from pathlib import Path
 import xml.etree.ElementTree as ET
+import re
 
 
 def screen(number):
@@ -11,12 +12,33 @@ def screen(number):
     return ids, text, nodes
 
 
+def bounds(node):
+    return tuple(map(int, re.findall(r'\d+', node.get('bounds'))))
+
+
+def check_actions(index):
+    nodes = screen(index)[2]
+    by_id = {node.get('resource-id', '').split('/')[-1]: node for node in nodes}
+    controls = [by_id[name] for name in ('alert_silence', 'alert_acknowledge')]
+    labels = [next(n for n in nodes if n.get('text') == label) for label in ('Silence', 'Acknowledge')]
+    heights = [bounds(n)[3] - bounds(n)[1] for n in labels]
+    assert max(heights) <= 1.2 * min(heights), (index, 'wrapped action', heights)
+    a, b = map(bounds, controls)
+    assert a[2] <= b[0] or a[3] <= b[1] or b[2] <= a[0], (index, 'overlap')
+    assert all(n.get('enabled') == 'true' and n.get('content-desc') for n in controls)
+    assert bounds(by_id['alert_scroll'])[3] <= min(a[1], b[1])
+    return a, b
+
+
 for index, expected in {
     1: 'home_pinned_card', 2: 'home_pinned_card', 3: 'home_channel_filter',
     4: 'reader_channel_chip', 5: 'channel_card_quick_actions', 6: 'channel_history_status',
     7: 'channel_options_display_name', 8: 'settings_content', 9: 'settings_priority_badge',
     12: 'home_row_content', 13: 'channel_options_unsubscribe', 14: 'home_pinned_card',
     15: 'home_scope', 18: 'settings_row_segments', 19: 'alert_meta_time',
+    20: 'detail_channel_title', 21: 'channel_options_summary', 22: 'button1',
+    23: 'home_scope', 24: 'history_search', 25: 'history_list',
+    26: 'reader_acknowledge', 27: 'home_pinned_card',
 }.items():
     assert expected in screen(index)[0], (index, expected)
 
@@ -25,7 +47,19 @@ for index, count in [(1, 5), (2, 3), (3, 3), (12, 1)]:
 
 assert 'home_pinned_card' not in screen(12)[0]
 assert 'home_pinned_card' not in screen(15)[0]
+assert check_actions(17) == check_actions(19)
+assert 'reader_keep_active' not in screen(4)[0]
+assert 'Inbox · 5' in screen(14)[1] and 'Inbox · 4' in screen(15)[1]
 assert 'P2' in screen(9)[1] and 'System' in screen(18)[1]
+assert 'demo-urgent-alerts-7f3k' in screen(20)[1] and 'demo-urgent-alerts-7f3k' in screen(22)[1]
+assert 'channel_options_source' in screen(13)[0]
+assert 'P5' in screen(21)[1] and 'P1' in screen(21)[1]
+assert 'Inbox · 5' in screen(23)[1] and 'إعادة تشغيل' in screen(23)[1]
+assert 'فشل نشر' in screen(24)[1] and 'provider.internal' in screen(24)[1]
+assert 'Deploy finished' in screen(25)[1] and 'فشل نشر' not in screen(25)[1]
+assert 'Restore to Inbox' in screen(26)[1] and 'فشل نشر' in screen(26)[1]
+assert 'Inbox · 5' in screen(27)[1]
+assert 'Test alert' in screen(16)[1] and 'Test alert' not in screen(10)[1]
 for index in (10, 16, 17, 19):
     _, text, nodes = screen(index)
     controls = {n.get('resource-id', '').split('/')[-1] for n in nodes

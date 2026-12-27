@@ -9,6 +9,37 @@
     android:background="@color/exec_surface"
     android:orientation="vertical">
 
+    <View
+        android:layout_width="36dp"
+        android:layout_height="4dp"
+        android:layout_gravity="center_horizontal"
+        android:layout_marginTop="12dp"
+        android:background="@drawable/bg_exec_handle" />
+    <TextView
+        android:id="@+id/channel_options_title"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="20dp"
+        android:layout_marginTop="12dp"
+        android:fontFamily="@font/space_grotesk_semibold"
+        android:text="@string/channel_options_title"
+        android:textColor="@color/exec_text_primary"
+        android:textSize="20sp" />
+    <TextView
+        android:id="@+id/channel_options_source"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="20dp"
+        android:layout_marginTop="4dp"
+        android:layout_marginBottom="12dp"
+        android:fontFamily="@font/inter_medium"
+        android:maxLines="1"
+        android:ellipsize="middle"
+        android:textDirection="ltr"
+        android:textSize="14sp"
+        android:textColor="@color/exec_text_secondary" />
+    <View android:layout_width="match_parent" android:layout_height="1dp" android:background="@color/exec_border" />
+
     <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
@@ -28,44 +59,6 @@
                 android:paddingStart="20dp"
                 android:paddingEnd="20dp"
                 android:paddingBottom="16dp">
-
-                <View
-                    android:id="@+id/channel_options_handle"
-                    android:layout_width="36dp"
-                    android:layout_height="4dp"
-                    android:layout_gravity="center_horizontal"
-                    android:layout_marginTop="12dp"
-                    android:background="@drawable/bg_exec_handle" />
-
-                <!-- Sheet title: 20sp Space Grotesk semibold, clearly larger than the 14sp section labels -->
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal">
-
-                    <TextView
-                        android:id="@+id/channel_options_title"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:fontFamily="@font/space_grotesk_semibold"
-                        android:text="@string/channel_options_title"
-                        android:textColor="@color/exec_text_primary"
-                        android:textSize="20sp" />
-
-                </LinearLayout>
-
-                <TextView
-                    android:id="@+id/channel_options_source"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:fontFamily="@font/inter_medium"
-                    android:textDirection="ltr"
-                    android:textSize="14sp"
-                    android:textColor="@color/exec_text_secondary" />
 
                 <!-- Display name -->
                 <TextView
@@ -188,7 +181,26 @@
                     android:layout_marginTop="4dp"
                     android:orientation="vertical" />
 
-                <!-- Raw topic (hidden from the main UI) -->
+                <TextView
+                    android:id="@+id/channel_options_summary"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:padding="12dp"
+                    android:lineSpacingExtra="4dp"
+                    android:textColor="@color/exec_text_secondary"
+                    android:textSize="14sp" />
+                <TextView
+                    android:id="@+id/channel_options_access"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:minHeight="48dp"
+                    android:background="?attr/selectableItemBackground"
+                    android:text="@string/channel_options_missing_permission"
+                    android:textColor="@color/exec_warning"
+                    android:visibility="gone" />
+
                 <View
                     android:layout_width="match_parent"
                     android:layout_height="1dp"
@@ -259,6 +271,14 @@
                     android:textColor="@color/exec_text_secondary"
                     android:textSize="14sp" />
 
+                <View android:layout_width="match_parent" android:layout_height="1dp"
+                    android:layout_marginVertical="16dp" android:background="@color/exec_border" />
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/channel_options_remove_label"
+                    android:textColor="@color/exec_text_secondary"
+                    android:textSize="14sp" />
                 <TextView
                     android:id="@+id/channel_options_unsubscribe"
                     android:layout_width="match_parent"

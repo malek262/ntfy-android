@@ -18,7 +18,15 @@
     <string name="exec_reader_attachment_downloading">Downloading attachment</string>
     <string name="exec_reader_attachment_open_failed">Unable to open attachment</string>
 
-    <string name="exec_acknowledged_toast">Acknowledged</string>
+    <string name="exec_acknowledged_toast">Moved to History on this device</string>
+    <string name="reader_restore">Restore to Inbox</string>
+    <string name="reader_restored">Restored to Inbox</string>
+    <string name="reader_keep_active">Keep in Inbox</string>
+    <string name="reader_close_auto">Close and move to History</string>
+    <string name="reader_close_manual">Close and keep in Inbox</string>
+    <string name="reader_manual_hint">Acknowledge moves this message to History on this device.</string>
+    <string name="reader_auto_hint">Closing moves this message to History.</string>
+    <string name="reader_mutation_error">Could not update the message. Try again.</string>
     <string name="exec_snoozed_toast">Snoozed for %1$d minutes</string>
     <string name="exec_copied_toast">Copied</string>
 

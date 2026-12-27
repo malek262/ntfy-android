@@ -673,6 +673,18 @@ interface NotificationDao {
     fun listHistoryFlow(subscriptionId: Long): Flow<List<Notification>>
 
     @Query("""
+        SELECT n.* FROM notification n JOIN subscription s ON s.id = n.subscriptionId
+        WHERE n.deleted = 0 AND n.isArchived = 1 AND (
+            :query = '' OR instr(lower(n.title), lower(:query)) > 0
+            OR instr(lower(n.message), lower(:query)) > 0
+            OR instr(lower(n.tags), lower(:query)) > 0
+            OR instr(lower(s.topic), lower(:query)) > 0
+            OR instr(lower(s.displayName), lower(:query)) > 0
+        ) ORDER BY n.timestamp DESC, n.id, n.subscriptionId LIMIT :limit
+    """)
+    fun historyFeed(query: String, limit: Int): Flow<List<Notification>>
+
+    @Query("""
         SELECT * FROM notification
         WHERE subscriptionId = :subscriptionId
         AND deleted != 1

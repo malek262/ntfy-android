@@ -25,18 +25,18 @@
     <string name="channel_card_read_full">Read full message</string>
     <string name="channel_card_acknowledge">Acknowledge</string>
     <string name="channel_card_copy">Copy</string>
-    <string name="channel_card_snooze">Snooze 15m</string>
+    <string name="channel_card_snooze">Snooze 15 min</string>
     <string name="channel_card_copy_label">notification</string>
 
     <!-- Channel options sheet -->
     <string name="channel_options_title">Channel options</string>
     <string name="channel_options_display_name_label">Display name</string>
     <string name="channel_options_display_name_hint">e.g. Production alerts</string>
-    <string name="channel_options_display_name_helper">Shown in your inbox and alerts</string>
+    <string name="channel_options_display_name_helper">Use a short name to recognize this channel in your inbox and alerts.</string>
     <string name="channel_options_accent_label">Channel color</string>
     <string name="channel_options_accent_default">Default</string>
     <string name="channel_options_auto_clear_label">After reading</string>
-    <string name="channel_options_auto_clear_global">App default: %1$s</string>
+    <string name="channel_options_auto_clear_global">Follow app setting: %1$s</string>
     <string name="channel_options_auto_clear_on_open">Move to History when closed</string>
     <string name="channel_options_auto_clear_manual">Wait for acknowledgement</string>
     <string name="channel_options_alert_mode_label">Screen behavior for this channel</string>
@@ -44,7 +44,7 @@
     <string name="channel_options_alert_mode_always_wake">Wake screen and keep full-screen rules</string>
     <string name="channel_options_alert_mode_full_screen">Full screen for all priorities</string>
     <string name="channel_options_alert_mode_silent">Do not wake the screen</string>
-    <string name="channel_options_topic_label">Topic</string>
+    <string name="channel_options_topic_label">Topic URL</string>
     <string name="channel_options_topic_copy">Copy</string>
     <string name="channel_options_topic_copy_label">Topic</string>
     <string name="channel_options_option_selected_description">Selected</string>
@@ -56,7 +56,7 @@
     <string name="channel_options_reset_description">Remove the display name, color and custom rules? Changes apply when you save.</string>
     <string name="channel_options_unsubscribe">Unsubscribe</string>
     <string name="channel_options_unsubscribe_description">Unsubscribe from this channel</string>
-    <string name="channel_options_unsubscribe_confirm_title">Unsubscribe from this channel?</string>
+    <string name="channel_options_unsubscribe_confirm_title">Unsubscribe from %1$s?</string>
     <string name="channel_options_unsubscribe_confirm_message">You will stop receiving notifications from this topic. Its messages are removed from this device.</string>
     <string name="channel_options_unsubscribe_confirm_positive">Unsubscribe</string>
     <string name="channel_options_unsubscribe_confirm_negative">Cancel</string>
@@ -64,5 +64,12 @@
     <string name="channel_options_reset_title">Reset this channel?</string>
     <string name="channel_acknowledged">Acknowledged</string>
     <string name="channel_archived">Archived</string>
-    <string name="channel_reader_auto_hint">Closing this message will acknowledge it and move it to History.</string>
+    <string name="channel_options_rules_follow">Follows changes to app rules</string>
+    <string name="channel_options_rules_fixed">Channel override</string>
+    <string name="channel_options_rules_wake">Wake for %1$ds</string>
+    <string name="channel_options_rules_screen">Full screen</string>
+    <string name="channel_options_rules_none">No screen wake</string>
+    <string name="channel_options_effective_rule">%1$s · %2$s</string>
+    <string name="channel_options_missing_permission">Full-screen access is off. Tap to allow it.</string>
+    <string name="channel_options_remove_label">Remove subscription</string>
 </resources>

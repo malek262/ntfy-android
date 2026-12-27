@@ -29,13 +29,22 @@
     <string name="home_status_polling">Polling</string>
 
     <!-- Search -->
-    <string name="home_search_hint">Search messages or #topics…</string>
+    <string name="home_search_hint">Search messages or channels</string>
+    <string name="home_history">Message history</string>
+    <string name="home_subscribe_channel">Subscribe to a channel</string>
+    <string name="home_filter_by">Filter by channel: %1$s</string>
+    <string name="home_mute_global">Mute all channels</string>
+    <string name="home_unmute_global">Unmute all channels</string>
+    <string name="home_mute_channel">Mute this channel</string>
+    <string name="home_unmute_channel">Unmute this channel</string>
+    <string name="home_read">Read</string>
+    <string name="home_channel_status">%1$s, %2$s</string>
     <string name="home_search_clear_description">Clear search</string>
 
     <!-- Channel tabs -->
     <string name="home_tab_all">Inbox</string>
     <string name="home_all_channels">All channels</string>
-    <string name="home_open_channel">Open selected channel</string>
+    <string name="home_open_channel">Open channel</string>
     <string name="home_channel_search">Find a channel</string>
     <string name="home_scope_count">%1$s · %2$d</string>
     <string name="home_scope_important">Important · %1$d\nHigh and urgent</string>
@@ -64,7 +73,7 @@
     <string name="home_empty_title">All caught up</string>
     <string name="home_empty_subtitle">Nothing unacknowledged. New messages appear here.</string>
     <string name="home_empty_search_title">No matches</string>
-    <string name="home_empty_search_subtitle">Try another keyword, or a #topic.</string>
+    <string name="home_empty_search_subtitle">Try another keyword or channel name.</string>
     <string name="home_empty_channel_title">Nothing here yet</string>
     <string name="home_empty_channel_subtitle">New messages in this channel appear here.</string>
 

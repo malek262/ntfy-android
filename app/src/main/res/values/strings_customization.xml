@@ -48,7 +48,7 @@
     <string name="settings_behavior_section_permissions">Android permissions</string>
     <string name="settings_behavior_permissions_ready">%1$d of 3 granted</string>
     <string name="settings_behavior_chip_overlay">Full-screen alerts</string>
-    <string name="settings_behavior_chip_dnd">Do Not Disturb access</string>
+    <string name="settings_behavior_chip_dnd">Do Not Disturb · Optional</string>
     <string name="settings_behavior_chip_unrestricted">Background delivery</string>
     <string name="settings_behavior_chip_not_ready">!</string>
     <!-- Permission chip states: granted shows a check, missing shows a warning icon plus a "Grant" affordance -->
@@ -80,7 +80,7 @@
     <string name="settings_behavior_nav_urgent">Important</string>
     <string name="settings_behavior_nav_behavior">Behavior</string>
     <string name="settings_behavior_help_overlay">Allows urgent alerts on the lock screen.</string>
-    <string name="settings_behavior_help_dnd">Optional. Allows P5 alerts to bypass Do Not Disturb.</string>
+    <string name="settings_behavior_help_dnd">Only needed to let P5 alerts through.</string>
     <string name="settings_behavior_help_battery">Reduces delays when your phone is idle.</string>
     <string name="settings_behavior_dnd_blocked">Off. Tap to allow access in Android settings.</string>
     <string name="settings_behavior_p5_off">Full screen off. Wake for %1$ds.</string>

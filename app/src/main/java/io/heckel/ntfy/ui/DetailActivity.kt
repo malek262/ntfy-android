@@ -1037,6 +1037,8 @@ class DetailActivity : AppCompatActivity(), NotificationFragment.NotificationSet
             val notificationsEnabledItem = menu.findItem(R.id.detail_menu_notifications_enabled)
             val notificationsDisabledUntilItem = menu.findItem(R.id.detail_menu_notifications_disabled_until)
             val notificationsDisabledForeverItem = menu.findItem(R.id.detail_menu_notifications_disabled_forever)
+            notificationsEnabledItem?.setTitle(R.string.home_mute_channel)
+            notificationsDisabledForeverItem?.setTitle(R.string.home_unmute_channel)
             notificationsEnabledItem?.isVisible = subscriptionMutedUntil == 0L
             notificationsDisabledForeverItem?.isVisible = subscriptionMutedUntil == 1L
             notificationsDisabledUntilItem?.isVisible = subscriptionMutedUntil > 1L
@@ -1110,6 +1112,7 @@ class DetailActivity : AppCompatActivity(), NotificationFragment.NotificationSet
         Log.d(TAG, "Deleting subscription ${topicShortUrl(subscriptionBaseUrl, subscriptionTopic)}")
 
         val dialog = MaterialAlertDialogBuilder(this)
+            .setTitle(getString(R.string.channel_options_unsubscribe_confirm_title, topicShortUrl(subscriptionBaseUrl, subscriptionTopic)))
             .setMessage(R.string.detail_delete_dialog_message)
             .setPositiveButton(R.string.detail_delete_dialog_permanently_delete) { _, _ ->
                 Log.d(TAG, "Deleting subscription with subscription ID $subscriptionId (topic: $subscriptionTopic)")

@@ -33,38 +33,6 @@
             android:textColor="@color/exec_text_secondary"
             android:textSize="13sp"
             android:visibility="gone" />
-        <LinearLayout
-            android:id="@+id/channel_card_header"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:gravity="center_vertical">
-
-            <TextView
-                android:id="@+id/channel_card_priority"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:minHeight="28dp"
-                android:layout_marginEnd="8dp"
-                android:gravity="center_vertical"
-                android:maxLines="1"
-                android:paddingStart="8dp"
-                android:paddingEnd="8dp"
-                android:textSize="12sp"
-                android:fontFamily="@font/jetbrains_mono_medium" />
-
-            <TextView
-                android:id="@+id/channel_card_timestamp"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:gravity="end"
-                android:maxLines="1"
-                android:fontFamily="@font/jetbrains_mono_regular"
-                android:textSize="12sp"
-                android:textColor="@color/exec_text_metadata" />
-
-        </LinearLayout>
 
         <TextView
             android:id="@+id/channel_card_title"
@@ -99,28 +67,49 @@
             android:id="@+id/channel_card_read_full"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
+            android:minHeight="48dp"
+            android:gravity="center_vertical"
+            android:background="?attr/selectableItemBackground"
+            android:drawableEnd="@drawable/reader_ic_chevron_end"
+            android:drawableTint="@color/exec_accent_bright"
             android:text="@string/channel_card_read_full"
-            android:textSize="12sp"
+            android:textSize="14sp"
             android:textFontWeight="500"
-            android:textColor="@color/exec_text_primary"
+            android:textColor="@color/exec_accent_bright"
             android:visibility="gone" />
 
         <LinearLayout
-            android:id="@+id/channel_card_pills"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="6dp"
             android:orientation="horizontal"
-            android:gravity="center_vertical"
-            android:visibility="gone">
-
-            <LinearLayout
-                android:id="@+id/channel_card_tags"
+            android:gravity="center_vertical">
+            <TextView
+                android:id="@+id/channel_card_priority"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:orientation="horizontal" />
-
+                android:minHeight="28dp"
+                android:layout_marginEnd="8dp"
+                android:fontFamily="@font/inter_semibold" />
+            <HorizontalScrollView
+                android:id="@+id/channel_card_pills"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:scrollbars="none">
+                <LinearLayout
+                    android:id="@+id/channel_card_tags"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal" />
+            </HorizontalScrollView>
+            <TextView
+                android:id="@+id/channel_card_timestamp"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="@font/inter_medium"
+                android:textSize="12sp"
+                android:textColor="@color/exec_text_metadata" />
         </LinearLayout>
 
         <ImageView

@@ -27,6 +27,7 @@ object MessagePreview {
     private val technicalValue = Regex("[a-zA-Z0-9][a-zA-Z0-9_./:@+\\-]*")
 
     data class Presentation(val title: String?, val details: String) {
+        val isFieldList: Boolean get() = details.isNotBlank() && details.lineSequence().all { it.isBlank() || FIELD.matches(it.trim()) }
         val preview: String get() = details.lineSequence().map { strip(it) }.filter { it.isNotBlank() }.joinToString("\n")
 
         // Isolate identifiers in Arabic metadata on screen only. Copy/share retain the sender's bytes.

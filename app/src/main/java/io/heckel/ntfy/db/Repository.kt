@@ -141,6 +141,8 @@ class Repository(private val sharedPrefs: SharedPreferences, database: Database)
         return notificationDao.listHistoryFlow(subscriptionId).asLiveData()
     }
 
+    fun getHistoryFeed(query: String, limit: Int) = notificationDao.historyFeed(query, limit).asLiveData()
+
     fun getHistoryNotificationsFilteredLiveData(subscriptionId: Long, query: String): LiveData<List<Notification>> {
         return notificationDao.listHistoryFilteredFlow(subscriptionId, query).asLiveData()
     }
@@ -348,7 +350,7 @@ class Repository(private val sharedPrefs: SharedPreferences, database: Database)
     }
 
     fun getAutoClearOnOpen(): Boolean {
-        return sharedPrefs.getBoolean(SHARED_PREFS_AUTO_CLEAR_ON_OPEN, true)
+        return sharedPrefs.getBoolean(SHARED_PREFS_AUTO_CLEAR_ON_OPEN, false)
     }
 
     fun setAutoClearOnOpen(enabled: Boolean) {

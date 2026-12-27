@@ -245,9 +245,19 @@ class BehaviorSettingsActivity : AppCompatActivity() {
             }
             val isReady = granted(chip)
 
-            val stateColor = if (isReady) Design.textMetadata(this) else Design.warning(this)
+            val optional = chip.permission == Permission.DND
+            val stateColor = when {
+                isReady -> Design.textMetadata(this)
+                optional -> Design.textSecondary(this)
+                else -> Design.warning(this)
+            }
+            chip.action.setTextColor(if (optional) Design.accentBright(this) else Design.warning(this))
             chip.icon.setImageResource(
-                if (isReady) R.drawable.settings_ic_check else R.drawable.settings_ic_warning
+                when {
+                    isReady -> R.drawable.settings_ic_check
+                    optional -> R.drawable.settings_ic_do_not_disturb_off
+                    else -> R.drawable.settings_ic_warning
+                }
             )
             chip.icon.setColorFilter(stateColor)
             chip.label.setTextColor(
@@ -260,7 +270,7 @@ class BehaviorSettingsActivity : AppCompatActivity() {
             })
             chip.state.visibility = if (isReady) View.GONE else View.VISIBLE
             chip.action.visibility = if (isReady) View.GONE else View.VISIBLE
-            chip.view.background = chipBackground(isReady)
+            chip.view.background = chipBackground(isReady || optional)
             chip.view.contentDescription = getString(
                 R.string.settings_behavior_chip_description,
                 chip.label.text,

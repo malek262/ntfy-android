@@ -14,7 +14,9 @@ data class HomeFeedItem(
     val notification: Notification,
     val channelName: String,
     val topic: String,
-    val accent: String?
+    val accent: String?,
+    val compact: Boolean = false,
+    val timeFormat: Int = 0
 )
 
 data class HomeGroup(val dayLabel: String, val items: List<HomeFeedItem>, val followsPinned: Boolean)

@@ -109,13 +109,8 @@ internal object ChannelBadgeKit {
         view.setTextColor(role)
         view.textSize = 12f
         view.gravity = Gravity.CENTER_VERTICAL
-        view.setPadding(Design.dp(context, 8), 0, Design.dp(context, 8), 0)
-        view.background = GradientDrawable().apply {
-            shape = GradientDrawable.RECTANGLE
-            cornerRadius = Design.dp(context, BADGE_RADIUS_DP).toFloat()
-            setColor(tintOver(Design.surface(context), role))
-            setStroke(Design.dp(context, 1), role)
-        }
+        view.setPadding(0, 0, 0, 0)
+        view.background = null
     }
 
     fun tagChip(context: Context, tag: String, marginEndDp: Int): TextView {
@@ -334,6 +329,7 @@ class DetailAdapter(
 
             messageView.maxLines = if (compact) 2 else 3
             messageView.text = content.displayPreview
+            alignMessageDetails(titleView, messageView, content)
             messageView.isVisible = messageView.text.isNotBlank()
             if (!activeTab) {
                 priorityView.background = null
@@ -342,7 +338,7 @@ class DetailAdapter(
             updateReadFullVisibility()
             // The layout only exists after the first measure pass; ignore the callback if the
             // holder was rebound to another notification in the meantime
-            messageView.doOnPreDraw {
+            rootView.doOnPreDraw {
                 if (this@CardViewHolder.notification?.id == notification.id) {
                     updateReadFullVisibility()
                 }
@@ -361,11 +357,13 @@ class DetailAdapter(
             // Quick actions: Active tab only, and only if enabled in the settings
             val showQuickActions = activeTab && repository.getCardQuickActions()
             quickActionsView.isVisible = showQuickActions
-            acknowledgeView.background = if (urgent) acknowledgePillBackground(context) else null
+            acknowledgeView.background = if (urgent) acknowledgePillBackground(context)
+                else HomeShapes.rounded(context, 12, Design.accentContainer(context))
             acknowledgeView.setTextColor(if (urgent) ContextCompat.getColor(context, R.color.exec_on_accent_strong)
                 else Design.accentBright(context))
-            copyView.setBackgroundResource(R.drawable.channel_bg_button)
+            copyView.background = HomeShapes.ripple(context, 12)
             copyView.tooltipText = copyView.contentDescription
+            readFullView.setOnClickListener { onClick(notification) }
             if (showQuickActions) {
                 acknowledgeView.setOnClickListener {
                     lifecycleScope.launch(Dispatchers.IO) {
@@ -393,11 +391,10 @@ class DetailAdapter(
         }
 
         private fun updateReadFullVisibility() {
-            val layout = messageView.layout
-            // getEllipsisCount() indexes an array sized by the actual line count: only the last
-            // laid-out line may be queried, anything else throws IndexOutOfBoundsException
-            val lastLine = (layout?.lineCount ?: 0) - 1
-            readFullView.isVisible = messageView.isVisible && layout != null && lastLine >= 0 && layout.getEllipsisCount(lastLine) > 0
+            readFullView.isVisible = listOf(titleView, messageView).any { view ->
+                val layout = view.layout
+                view.isVisible && layout != null && layout.lineCount > 0 && layout.getEllipsisCount(layout.lineCount - 1) > 0
+            }
         }
 
         private fun renderPills(context: Context, notification: Notification) {
@@ -409,7 +406,7 @@ class DetailAdapter(
                 tagsView.addView(ChannelBadgeKit.tagChip(context, tag, marginEndDp = 4))
             }
 
-            pillsView.isVisible = tags.isNotEmpty()
+            pillsView.visibility = if (tags.isNotEmpty()) View.VISIBLE else View.INVISIBLE
         }
 
         // 12dp radius; urgent rows use surface-high plus the 12% red tint overlay

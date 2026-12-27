@@ -1,6 +1,11 @@
 package io.heckel.ntfy.ui
 
 import android.app.Dialog
+import android.app.NotificationManager
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
 import android.content.Context
 import android.graphics.Color
 import android.graphics.drawable.Drawable
@@ -23,6 +28,7 @@ import android.widget.TextView
 import androidx.appcompat.widget.AppCompatRadioButton
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
+import androidx.core.view.isVisible
 import androidx.core.widget.doAfterTextChanged
 import io.heckel.ntfy.util.displayName
 import androidx.core.view.WindowInsetsCompat
@@ -42,6 +48,7 @@ import io.heckel.ntfy.db.AUTO_CLEAR_ON_OPEN
 import io.heckel.ntfy.db.AUTO_CLEAR_USE_GLOBAL
 import io.heckel.ntfy.db.Repository
 import io.heckel.ntfy.db.Subscription
+import io.heckel.ntfy.msg.AlertMode
 import io.heckel.ntfy.util.copyToClipboard
 import io.heckel.ntfy.util.topicUrl
 import kotlinx.coroutines.Dispatchers
@@ -211,6 +218,7 @@ class ChannelOptionsSheet : BottomSheetDialogFragment() {
     }
 
     private fun renderAlertModeOptions(selected: Int) {
+        renderScreenSummary(selected)
         val globalLabel = getString(R.string.channel_options_alert_mode_global)
         renderOptionGroup(
             container = alertModeOptions,
@@ -224,6 +232,51 @@ class ChannelOptionsSheet : BottomSheetDialogFragment() {
         ) { value ->
             update { it.copy(alertModeOverride = value) }
             renderAlertModeOptions(value)
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        draft?.let { renderScreenSummary(it.alertModeOverride) }
+    }
+
+    private fun renderScreenSummary(selected: Int) {
+        val root = view ?: return
+        val manager = requireContext().getSystemService(NotificationManager::class.java)
+        val allowed = Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE || manager.canUseFullScreenIntent()
+        val rules = channelRules(selected, allowed, repository::getWakeScreen,
+            repository::getFullScreenAlert, repository::getWakeDurationSeconds)
+        val lines = mutableListOf(getString(if (selected == ALERT_MODE_USE_GLOBAL)
+            R.string.channel_options_rules_follow else R.string.channel_options_rules_fixed))
+        fun addRule(priorities: List<Int>, behavior: String) {
+            val levels = priorities.joinToString(", ") { getString(R.string.settings_customization_priority_number, it) }
+            lines += getString(R.string.channel_options_effective_rule, levels, behavior)
+        }
+        rules.groups.forEach { (mode, priorities) ->
+            when (mode) {
+                AlertMode.FULL_SCREEN -> addRule(priorities, getString(R.string.channel_options_rules_screen))
+                AlertMode.SILENT -> addRule(priorities, getString(R.string.channel_options_rules_none))
+                AlertMode.WAKE -> rules.wakeDurations.forEach { (seconds, levels) ->
+                    addRule(levels, getString(R.string.channel_options_rules_wake, seconds))
+                }
+            }
+        }
+        root.findViewById<TextView>(R.id.channel_options_summary).apply {
+            background = HomeShapes.rounded(context, 12, Design.surfaceNested(context))
+            text = lines.joinToString("\n")
+        }
+        root.findViewById<View>(R.id.channel_options_access).apply {
+            isVisible = rules.needsPermission
+            setOnClickListener {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                    val settings = Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:${context.packageName}"))
+                    try {
+                        startActivity(settings)
+                    } catch (_: android.content.ActivityNotFoundException) {
+                        startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, settings.data))
+                    }
+                }
+            }
         }
     }
 
@@ -423,7 +476,8 @@ class ChannelOptionsSheet : BottomSheetDialogFragment() {
     private fun confirmUnsubscribe() {
         val current = draft ?: return
         MaterialAlertDialogBuilder(requireContext())
-            .setTitle(R.string.channel_options_unsubscribe_confirm_title)
+            .setTitle(getString(R.string.channel_options_unsubscribe_confirm_title,
+                io.heckel.ntfy.util.subscriptionTopicShortUrl(current)))
             .setMessage(R.string.channel_options_unsubscribe_confirm_message)
             .setNegativeButton(R.string.channel_options_unsubscribe_confirm_negative, null)
             .setPositiveButton(R.string.channel_options_unsubscribe_confirm_positive) { _, _ ->

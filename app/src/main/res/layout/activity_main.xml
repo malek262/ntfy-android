@@ -593,16 +593,25 @@
                                 android:maxLines="1"
                                 android:textColor="@color/exec_accent_bright"
                                 android:textSize="14sp" />
-                        <ImageButton
-                                android:id="@+id/home_open_channel"
-                                android:layout_width="48dp"
-                                android:layout_height="48dp"
-                                android:background="?attr/selectableItemBackgroundBorderless"
-                                android:contentDescription="@string/home_open_channel"
-                                android:src="@drawable/reader_ic_chevron_end"
-                                android:visibility="gone"
-                                app:tint="@color/exec_text_secondary" />
                     </LinearLayout>
+
+                    <TextView
+                            android:id="@+id/home_open_channel"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_gravity="end"
+                            android:background="?attr/selectableItemBackground"
+                            android:drawableEnd="@drawable/reader_ic_chevron_end"
+                            android:drawableTint="@color/exec_text_primary"
+                            android:fontFamily="@font/inter_semibold"
+                            android:gravity="center_vertical"
+                            android:minHeight="48dp"
+                            android:paddingStart="12dp"
+                            android:paddingEnd="4dp"
+                            android:text="@string/home_open_channel"
+                            android:textColor="@color/exec_text_primary"
+                            android:textSize="14sp"
+                            android:visibility="gone" />
 
                     <!-- Pinned urgent notification -->
                     <include layout="@layout/home_pinned_card" />

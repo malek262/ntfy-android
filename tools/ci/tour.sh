@@ -65,6 +65,11 @@ $UI tap-id home_channel_filter || dump_logs home-channel-filter
 shot 11-channel-picker 1
 $UI tap-text "demo-urgent-alerts-7f3k" || dump_logs home-channel
 shot 03-home-channel-tab 2
+$UI tap-id home_open_channel || dump_logs open-channel
+$UI wait-id detail_channel_title || dump_logs open-channel-title
+shot 20-open-channel 1
+adb shell input keyevent KEYCODE_BACK
+$UI wait-id home_channel_filter || dump_logs return-from-channel
 $UI tap-id home_channel_filter || dump_logs home-other-filter
 $UI tap-contains "demo-notveryimportant" || dump_logs home-other
 shot 12-home-other 1
@@ -79,8 +84,14 @@ shot 06-channel-history 2
 
 $UI tap-id detail_channel_customize || dump_logs channel-options
 shot 07-channel-options 3
+$UI reveal-id channel_options_summary || dump_logs rules-summary
+shot 21-channel-rules 1
 $UI reveal-id channel_options_unsubscribe || dump_logs channel-options-more
 shot 13-channel-options-more 1
+$UI tap-id channel_options_unsubscribe || dump_logs unsubscribe
+shot 22-confirm-channel 1
+adb shell input keyevent KEYCODE_BACK
+sleep 1
 adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
 sleep 1
 
@@ -91,6 +102,7 @@ $UI tap-id home_row_content || dump_logs reader
 shot 04-message-reader 3
 adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
 sleep 1
+shot 23-manual-close 1
 
 echo "== Behavior"
 start behavior
@@ -110,6 +122,22 @@ shot 14-after-silence 1
 $UI tap-id home_pinned_takeover || dump_logs reopen-alert
 $UI tap-id alert_acknowledge || dump_logs acknowledge
 shot 15-after-ack 2
+$UI tap-id home_overflow || dump_logs home-more
+$UI tap-text "Message history" || dump_logs global-history
+shot 24-global-history 2
+$UI tap-id history_search || dump_logs history-search
+adb shell input text 07dc266
+shot 25-history-query 2
+adb shell input keyevent KEYCODE_BACK
+start home
+$UI tap-id home_overflow || dump_logs restore-more
+$UI tap-text "Message history" || dump_logs restore-list
+$UI tap-id home_row_content || dump_logs restore-open
+shot 26-history-reader 1
+$UI tap-id reader_acknowledge || dump_logs restore
+sleep 2
+adb shell input keyevent KEYCODE_BACK
+shot 27-restored-inbox 2
 start alert
 shot 16-alert-preview 2
 adb shell wm size 880x1760

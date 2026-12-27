@@ -286,7 +286,12 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
         emptySubtitle = findViewById(R.id.home_empty_subtitle)
         footer = findViewById(R.id.home_footer)
 
-        findViewById<View>(R.id.home_subscribe).setOnClickListener { onSubscribeButtonClick() }
+        findViewById<View>(R.id.home_subscribe).apply {
+            contentDescription = getString(R.string.home_subscribe_channel)
+            tooltipText = contentDescription
+            setOnClickListener { onSubscribeButtonClick() }
+        }
+        overflowButton.tooltipText = overflowButton.contentDescription
         findViewById<View>(R.id.home_first_subscribe).setOnClickListener { onSubscribeButtonClick() }
 
         // Bottom navigation
@@ -716,7 +721,7 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
             return
         }
         statusBell.contentDescription = getString(if (mutedUntilSeconds == 0L)
-            R.string.main_menu_notifications_enabled else R.string.main_menu_notifications_disabled_forever)
+            R.string.home_mute_global else R.string.home_unmute_global)
         statusBell.tooltipText = statusBell.contentDescription
         statusBell.setImageResource(
             when {
@@ -744,6 +749,14 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
         return when (item.itemId) {
+            R.id.main_menu_history -> {
+                startActivity(Intent(this, HistoryActivity::class.java))
+                true
+            }
+            R.id.main_menu_subscribe -> {
+                onSubscribeButtonClick()
+                true
+            }
             R.id.main_menu_notifications_enabled -> {
                 onNotificationSettingsClick(enable = false)
                 true
@@ -1001,9 +1014,11 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
         if (!this::feedAdapter.isInitialized) return
         val byId = subscriptions.associateBy { it.id }
         val names = subscriptions.associate { it.id to displayName(appBaseUrl, it) }
+        val compact = repository.getCardDensity() == Repository.CARD_DENSITY_COMPACT
+        val timeFormat = repository.getTimeFormat()
         fun item(n: Notification): HomeFeedItem {
             val sub = byId[n.subscriptionId]
-            return HomeFeedItem(n, names[n.subscriptionId].orEmpty(), sub?.topic.orEmpty(), sub?.accentColor)
+            return HomeFeedItem(n, names[n.subscriptionId].orEmpty(), sub?.topic.orEmpty(), sub?.accentColor, compact, timeFormat)
         }
         val now = System.currentTimeMillis() / 1000
         val query = searchQuery
@@ -1016,6 +1031,7 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
         scopeLabel.text = if (importantOnly) getString(R.string.home_scope_important, filtered.size)
             else getString(R.string.home_scope_count, getString(R.string.home_tab_all), filtered.size)
         channelFilter.text = channelId?.let { names[it] } ?: getString(R.string.home_all_channels)
+        channelFilter.contentDescription = getString(R.string.home_filter_by, channelFilter.text)
         channelFilter.isSelected = channelId != null
         findViewById<View>(R.id.home_open_channel).isVisible = channelId != null
 
@@ -1099,7 +1115,7 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
         lifecycleScope.launch(Dispatchers.IO) {
             InboxActions.acknowledge(applicationContext, repository, notification)
             withContext(Dispatchers.Main) {
-                showUndoSnackbar(getString(R.string.home_acknowledged_snackbar)) {
+                showUndoSnackbar(getString(R.string.exec_acknowledged_toast)) {
                     lifecycleScope.launch(Dispatchers.IO) {
                         repository.restoreNotificationToActive(notification.id)
                     }
