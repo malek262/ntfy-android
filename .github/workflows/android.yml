@@ -59,9 +59,15 @@ jobs:
       - name: Verify signed release APK
         if: env.ANDROID_KEYSTORE_PATH != ''
         run: |
-          signer=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
-          "$signer" verify --verbose app/build/outputs/apk/fdroid/release/app-fdroid-release.apk
-          sha256sum app/build/outputs/apk/fdroid/release/app-fdroid-release.apk
+          apk=app/build/outputs/apk/fdroid/release/app-fdroid-release.apk
+          tools=$(dirname "$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)")
+          "$tools/zipalign" -c -P 16 4 "$apk"
+          "$tools/apksigner" verify --verbose --print-certs "$apk"
+          # Check the legacy signature separately; normal verification starts at minSdk 26.
+          "$tools/apksigner" verify --min-sdk-version 23 --max-sdk-version 23 "$apk"
+          "$tools/apksigner" verify --min-sdk-version 33 --max-sdk-version 33 "$apk"
+          "$tools/aapt2" dump badging "$apk" | grep -E '^(package:|sdkVersion:|targetSdkVersion:|native-code:)'
+          sha256sum "$apk"
 
       - name: Unit tests
         run: ./gradlew :app:testFdroidDebugUnitTest --stacktrace
