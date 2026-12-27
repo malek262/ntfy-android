@@ -2,6 +2,7 @@
 from pathlib import Path
 import xml.etree.ElementTree as ET
 import re
+import struct
 
 
 def screen(number):
@@ -55,6 +56,8 @@ def check_message_end(index):
 for index in range(1, 36):
     png = next(Path('artifacts/screenshots').glob(f'{index:02d}-*.png')).read_bytes()
     assert png.startswith(b'\x89PNG\r\n\x1a\n') and png.endswith(b'IEND\xaeB`\x82'), (index, 'incomplete PNG')
+    expected_size = (880, 1540) if index >= 33 else (880, 1760) if index in (17, 19, 29, 30) else (1080, 2340)
+    assert struct.unpack('>II', png[16:24]) == expected_size, (index, 'unexpected device size', struct.unpack('>II', png[16:24]))
 
 for index, expected in {
     1: 'home_pinned_card', 2: 'home_pinned_card', 3: 'home_channel_filter',

@@ -40,7 +40,7 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      - name: Capture narrow screens and scaled alerts
+      - name: Capture narrow options and long alerts
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
@@ -48,11 +48,27 @@ jobs:
           arch: x86_64
           profile: pixel_5
           avd-name: narrow
+          pre-emulator-launch-script: bash tools/ci/phone-size.sh narrow 1540
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader -feature -Vulkan -no-snapshot -noaudio -no-boot-anim -camera-back none
           script: bash tools/ci/tour.sh narrow
 
+      - name: Capture scaled English and Arabic alerts
+        if: ${{ !cancelled() }}
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: default
+          arch: x86_64
+          profile: pixel_5
+          avd-name: scaled
+          pre-emulator-launch-script: bash tools/ci/phone-size.sh scaled 1760
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader -feature -Vulkan -no-snapshot -noaudio -no-boot-anim -camera-back none
+          script: bash tools/ci/tour.sh scaled
+
       - name: Capture inbox, settings and normal alerts
+        if: ${{ !cancelled() }}
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34

@@ -71,7 +71,7 @@ resize() {
     sleep 2
 }
 
-if [[ $MODE != narrow ]]; then
+if [[ $MODE == standard || $MODE == all ]]; then
 echo "== Home"
 start home
 $UI wait-id home_search_input || dump_logs home
@@ -174,8 +174,8 @@ $UI reveal-id home_footer || dump_logs last-row
 shot 32-inbox-bottom 1
 fi
 
-if [[ $MODE != standard ]]; then
-resize 880x1540 1.0
+if [[ $MODE == narrow || $MODE == all ]]; then
+if [[ $MODE == all ]]; then resize 880x1540 1.0; fi
 start detail
 $UI tap-id detail_channel_customize || dump_logs narrow-options
 $UI reveal-id channel_options_unsubscribe || dump_logs narrow-unsubscribe
@@ -187,7 +187,11 @@ start long-alert
 shot 34-long-mixed-alert 1
 $UI reveal-id alert_meta_time || dump_logs long-alert-end
 shot 35-long-mixed-end 1
-resize 880x1760 2.0
+fi
+
+if [[ $MODE == scaled || $MODE == all ]]; then
+if [[ $MODE == all ]]; then resize 880x1760 2.0; fi
+adb shell settings put system font_scale 2.0 || exit 1
 start alert
 shot 17-alert-large-type 2
 $UI reveal-id alert_meta_time || dump_logs alert-time
@@ -196,8 +200,8 @@ start alert-ar
 shot 29-alert-large-arabic 1
 $UI reveal-id alert_meta_time || dump_logs alert-arabic-time
 shot 30-alert-large-arabic-end 1
-resize reset 1.0
 fi
+if [[ $MODE == all ]]; then resize reset 1.0; fi
 
 adb logcat -d -t 1500 >"$LOGS/logcat-$MODE.txt" 2>&1 || true
 adb logcat -d -b crash >"$LOGS/crash-$MODE.txt" 2>&1 || true
