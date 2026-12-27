@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Count badge of a channel tab. White fill, tinted by the caller so the "Important" tab can
+     use the urgent tint while every other tab stays neutral. 8dp radius, per the chip scale. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <corners android:radius="8dp" />
+    <solid android:color="@android:color/white" />
+</shape>

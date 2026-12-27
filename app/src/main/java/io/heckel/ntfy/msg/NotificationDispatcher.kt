@@ -35,7 +35,13 @@ class NotificationDispatcher(val context: Context, val repository: Repository) {
         if (cancel) {
             notifier.cancel(notification.notificationId)
         } else if (notify) {
-            notifier.display(subscription, notification)
+            try {
+                notifier.display(subscription, notification)
+            } catch (e: Exception) {
+                // The message is already stored in the inbox; a display failure must never take
+                // down the process (in the WebSocket service this would also lose the message)
+                Log.e(TAG, "Unable to display notification ${notification.id}", e)
+            }
         }
         if (broadcast) {
             broadcaster.sendMessage(subscription, notification, muted)

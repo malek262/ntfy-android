@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+    <!-- Customization & behavior screen (ui/BehaviorSettingsActivity) -->
+
+    <string name="settings_customization_title">Customization &amp; behavior</string>
+    <string name="settings_customization_summary">Screen wake, full-screen alerts, inbox and card options</string>
+    <string name="settings_customization_behavior_key">customization_behavior</string>
+
+    <string name="settings_customization_section_alerts">Screen wake &amp; alerts</string>
+    <string name="settings_customization_section_inbox">Inbox</string>
+    <string name="settings_customization_section_cards">Cards</string>
+
+    <string name="settings_customization_wake_screen">Wake screen on arrival</string>
+    <string name="settings_customization_full_screen">Full-screen alert takeover</string>
+    <string name="settings_customization_wake_duration">Wake duration</string>
+    <string name="settings_customization_duration_seconds">%1$ds</string>
+    <string name="settings_customization_priority_number">P%1$d</string>
+
+    <string name="settings_customization_auto_clear">Move to History on close</string>
+    <string name="settings_customization_auto_clear_description">Closing the reader acknowledges the message. When off, tap Acknowledge to move it to History.</string>
+    <string name="settings_customization_quick_actions">Channel quick actions</string>
+    <string name="settings_customization_quick_actions_description">Acknowledge moves a message to History. Snooze alerts you again in 15 minutes.</string>
+
+    <string name="settings_customization_card_density">Card density</string>
+    <string name="settings_customization_density_comfortable">Comfortable</string>
+    <string name="settings_customization_density_compact">Compact</string>
+
+    <string name="settings_customization_date_time">Date &amp; time</string>
+    <string name="settings_customization_time_relative">Relative</string>
+    <string name="settings_customization_time_exact_12h">12h</string>
+    <string name="settings_customization_time_exact_24h">24h</string>
+    <string name="settings_customization_time_system">System</string>
+
+    <!-- Alert behavior screen: header -->
+    <string name="settings_behavior_title">Alert behavior</string>
+    <string name="settings_behavior_subtitle">Screen, sound and inbox preferences</string>
+    <string name="settings_behavior_back_description">Back</string>
+
+    <!-- P5 preview: a secondary, confirmed action inside the "Priority rules" card (H15, L12) -->
+    <string name="settings_behavior_preview_action">Preview alert</string>
+    <string name="settings_behavior_preview_subtitle">Silence keeps the message in Inbox. Acknowledge moves it to History.</string>
+    <string name="settings_behavior_preview_confirm_title">Preview an urgent alert?</string>
+    <string name="settings_behavior_preview_confirm_message">The full-screen alert opens with a sample P5 message. Nothing is sent and no setting changes.</string>
+    <string name="settings_behavior_preview_confirm_positive">Preview</string>
+    <string name="settings_behavior_preview_confirm_negative">Cancel</string>
+
+    <!-- Alert behavior screen: Android permissions -->
+    <string name="settings_behavior_section_permissions">Android permissions</string>
+    <string name="settings_behavior_permissions_ready">%1$d of 2 ready</string>
+    <string name="settings_behavior_chip_overlay">Full-screen alerts</string>
+    <string name="settings_behavior_chip_unrestricted">Background delivery</string>
+    <string name="settings_behavior_chip_not_ready">!</string>
+    <!-- Permission chip states: granted shows a check, missing shows a warning icon plus a "Grant" affordance -->
+    <string name="settings_behavior_chip_granted">Granted</string>
+    <string name="settings_behavior_chip_grant">Allow</string>
+    <string name="settings_behavior_chip_missing">Not granted</string>
+    <string name="settings_behavior_chip_description">%1$s, %2$s</string>
+
+    <!-- Alert behavior screen: global override -->
+    <string name="settings_behavior_section_global">Urgent sound</string>
+    <string name="settings_behavior_dnd_title">Bypass Do Not Disturb</string>
+    <string name="settings_behavior_dnd_subtitle">Allow P5 alerts through Do Not Disturb</string>
+    <!-- Scoped to P5 so it cannot be read as a global sound/vibration switch (M12) -->
+    <string name="settings_behavior_siren_title">Repeat P5 alerts</string>
+    <string name="settings_behavior_siren_subtitle_on">Repeating sound and vibration</string>
+    <string name="settings_behavior_siren_subtitle_off">Single sound and vibration pattern</string>
+
+    <!-- Alert behavior screen: priority rules -->
+    <string name="settings_behavior_section_priority">Priority rules</string>
+    <string name="settings_behavior_p5_title">Urgent · Full screen</string>
+    <string name="settings_behavior_p5_subtitle">Show over the lock screen</string>
+    <string name="settings_behavior_wake_duration_label">Screen wake duration</string>
+    <string name="settings_behavior_p4_title">High · Wake screen</string>
+    <string name="settings_behavior_p3_title">Default · Wake screen</string>
+    <string name="settings_behavior_p2_title">Low · Wake screen</string>
+
+    <!-- Alert behavior screen: bottom navigation -->
+    <string name="settings_behavior_nav_inbox">Inbox</string>
+    <string name="settings_behavior_nav_urgent">Important</string>
+    <string name="settings_behavior_nav_behavior">Behavior</string>
+    <string name="settings_behavior_help_overlay">Allows urgent alerts on the lock screen.</string>
+    <string name="settings_behavior_help_battery">Reduces delays when your phone is idle.</string>
+    <string name="settings_behavior_dnd_blocked">Optional for P5 alerts. Tap to grant access in Android settings.</string>
+    <string name="settings_behavior_p5_off">Full screen off. Wake for %1$ds.</string>
+    <string name="settings_behavior_p5_blocked">Full-screen access missing. Wake for %1$ds instead.</string>
+    <string name="settings_behavior_duration_help">For P2–P5 when wake is enabled. Full-screen alerts stay open.</string>
+    <string name="settings_behavior_p1_help">P1 · Minimum priority. Messages arrive without waking the screen by default.</string>
+    <string name="settings_behavior_wake_on">Wake the screen for %1$ds</string>
+    <string name="settings_behavior_wake_off">Messages arrive without waking the screen</string>
+</resources>

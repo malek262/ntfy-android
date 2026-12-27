@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Outlined circular Silence action -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="oval">
+    <solid android:color="@color/exec_surface_high" />
+    <stroke android:width="2dp" android:color="@color/exec_border_strong" />
+</shape>

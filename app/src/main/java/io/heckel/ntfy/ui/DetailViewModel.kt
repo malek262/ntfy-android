@@ -34,6 +34,27 @@ class DetailViewModel(private val repository: Repository) : ViewModel() {
         }
     }
 
+    // Active tab: unacknowledged notifications, newest first
+    fun listActive(subscriptionId: Long): LiveData<List<Notification>> {
+        return repository.getActiveNotificationsLiveData(subscriptionId)
+    }
+
+    // History tab: acknowledged/archived notifications, newest first
+    fun listHistory(subscriptionId: Long): LiveData<List<Notification>> {
+        return repository.getHistoryNotificationsLiveData(subscriptionId)
+    }
+
+    // History tab with the search query applied
+    fun listHistoryFiltered(subscriptionId: Long): LiveData<List<Notification>> {
+        return searchQuery.switchMap { query ->
+            if (query.isNullOrBlank()) {
+                repository.getHistoryNotificationsLiveData(subscriptionId)
+            } else {
+                repository.getHistoryNotificationsFilteredLiveData(subscriptionId, query)
+            }
+        }
+    }
+
     fun markAsDeleted(notificationId: String) = viewModelScope.launch(Dispatchers.IO) {
         repository.markAsDeleted(notificationId)
     }

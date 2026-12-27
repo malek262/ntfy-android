@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+    <string name="alert_source">From %1$s</string>
+    <string name="alert_test_label">Test alert</string>
+    <string name="alert_urgent_label">Urgent alert</string>
+    <string name="alert_general_label">Alert</string>
+    <string name="alert_silence_hint">Keep in Inbox</string>
+    <string name="alert_ack_hint">Move to History</string>
+    <string name="alert_silenced">Silenced · Kept in Inbox</string>
+    <string name="alert_failed">Could not update this alert. Try again.</string>
+    <string name="alert_action_silence">Silence</string>
+    <string name="alert_action_acknowledge">Acknowledge</string>
+    <string name="alert_silence_description">Silence this alert only. Keep it in Inbox.</string>
+    <string name="alert_ack_description">Acknowledge. Stop this alert and move it to History on this device.</string>
+    <string name="alert_preview_channel">Server alerts</string>
+    <string name="alert_preview_title">Server offline</string>
+    <string name="alert_preview_message">The production server stopped responding two minutes ago.</string>
+    <string name="alert_preview_title_arabic">توقّف الخادم عن الاستجابة</string>
+    <string name="alert_preview_message_arabic">تعذّر الوصول إلى خادم الإنتاج منذ دقيقتين. تحقّق من الاتصال بالخادم وحالة الخدمة.</string>
+</resources>

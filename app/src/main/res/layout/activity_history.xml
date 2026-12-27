@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/exec_background"
+    android:orientation="vertical"
+    android:fitsSystemWindows="true">
+    <com.google.android.material.appbar.MaterialToolbar
+        android:id="@+id/history_toolbar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        app:navigationContentDescription="@string/settings_behavior_back_description"
+        app:navigationIcon="@drawable/ic_arrow_back_white_24dp"
+        app:title="@string/home_history"
+        app:titleTextColor="@color/exec_text_primary" />
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="16dp"
+        android:layout_marginVertical="8dp">
+    <EditText
+        android:id="@+id/history_search"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:minHeight="48dp"
+        android:paddingStart="16dp"
+        android:paddingEnd="48dp"
+        android:hint="@string/home_search_hint"
+        android:importantForAutofill="no"
+        android:inputType="text"
+        android:imeOptions="actionSearch"
+        android:singleLine="true"
+        android:textColor="@color/exec_text_primary"
+        android:textColorHint="@color/exec_text_metadata"
+        android:textSize="15sp" />
+    <ImageButton
+        android:id="@+id/history_clear"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:layout_gravity="end|center_vertical"
+        android:contentDescription="@string/home_search_clear_description"
+        android:background="?attr/selectableItemBackgroundBorderless"
+        android:src="@drawable/home_ic_close"
+        app:tint="@color/exec_text_secondary"
+        android:visibility="gone" />
+    </FrameLayout>
+    <TextView
+        android:id="@+id/history_empty"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:padding="24dp"
+        android:textColor="@color/exec_text_secondary"
+        android:visibility="gone" />
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/history_list"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:layout_marginHorizontal="16dp"
+        android:scrollbars="vertical" />
+    <TextView
+        android:id="@+id/history_more"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="?attr/selectableItemBackground"
+        android:gravity="center"
+        android:minHeight="48dp"
+        android:text="@string/exec_channel_load_older"
+        android:textColor="@color/exec_accent_bright"
+        android:visibility="gone" />
+</LinearLayout>

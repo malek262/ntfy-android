@@ -432,30 +432,35 @@ class SubscriberService : Service() {
             // - Android: FirebaseService::onMessageReceived()
             // - Web app: hooks.js:handleNotification()
             // - Web app: sw.js:handleMessage(), sw.js:handleMessageClear(), ...
-
-            when (notification.event) {
-                ApiService.EVENT_MESSAGE_CLEAR -> {
-                    if (notification.sequenceId.isNotEmpty()) {
-                        repository.markAsReadBySequenceId(subscription.id, notification.sequenceId)
-                    }
-                    repository.updateLastNotificationId(subscription.id, notification.id)
-                    dispatcher.dispatch(subscription, notification)
-                }
-                ApiService.EVENT_MESSAGE_DELETE -> {
-                    if (notification.sequenceId.isNotEmpty()) {
-                        repository.markAsDeletedBySequenceId(subscription.id, notification.sequenceId)
-                    }
-                    repository.updateLastNotificationId(subscription.id, notification.id)
-                    dispatcher.dispatch(subscription, notification)
-                }
-                ApiService.EVENT_MESSAGE -> {
-                    val added = repository.addNotification(notification)
-                    if (added) {
+            try {
+                when (notification.event) {
+                    ApiService.EVENT_MESSAGE_CLEAR -> {
+                        if (notification.sequenceId.isNotEmpty()) {
+                            repository.markAsReadBySequenceId(subscription.id, notification.sequenceId)
+                        }
+                        repository.updateLastNotificationId(subscription.id, notification.id)
                         dispatcher.dispatch(subscription, notification)
                     }
+                    ApiService.EVENT_MESSAGE_DELETE -> {
+                        if (notification.sequenceId.isNotEmpty()) {
+                            repository.markAsDeletedBySequenceId(subscription.id, notification.sequenceId)
+                        }
+                        repository.updateLastNotificationId(subscription.id, notification.id)
+                        dispatcher.dispatch(subscription, notification)
+                    }
+                    ApiService.EVENT_MESSAGE -> {
+                        val added = repository.addNotification(notification)
+                        if (added) {
+                            dispatcher.dispatch(subscription, notification)
+                        }
+                    }
                 }
+            } catch (e: Exception) {
+                // Never let a processing failure take down the service: the message is already stored
+                Log.e(TAG, "[$url] Unable to process notification: ${e.message}", e)
+            } finally {
+                wakeLock?.let { if (it.isHeld) { it.release() } }
             }
-            wakeLock?.let { if (it.isHeld) { it.release() } }
         }
     }
 

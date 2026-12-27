@@ -73,6 +73,11 @@ class NotificationParser {
             attachment = attachment,
             notificationId = deriveNotificationId(baseUrl, topic, sequenceId),
             deleted = false,
+            isRead = false,
+            readAt = 0,
+            isAcknowledged = false,
+            isArchived = false,
+            snoozedUntil = 0,
             event = message.event
         )
         return NotificationWithTopic(topic, notification)
