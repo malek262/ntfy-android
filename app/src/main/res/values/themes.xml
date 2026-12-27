@@ -144,7 +144,8 @@
         <item name="android:windowBackground">@drawable/alert_surface_emergency</item>
         <item name="android:windowShowWallpaper">false</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
-        <item name="android:navigationBarColor">#1A0709</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLayoutInDisplayCutoutMode" tools:targetApi="28">shortEdges</item>
         <item name="android:windowLightStatusBar">false</item>
     </style>
 </resources>

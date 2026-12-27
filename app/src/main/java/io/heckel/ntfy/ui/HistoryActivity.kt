@@ -6,6 +6,7 @@ import android.widget.EditText
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.isVisible
+import androidx.core.view.WindowCompat
 import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.switchMap
@@ -32,6 +33,9 @@ class HistoryActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_history)
+        window.statusBarColor = Design.background(this)
+        window.navigationBarColor = Design.background(this)
+        WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = false
         findViewById<MaterialToolbar>(R.id.history_toolbar).setNavigationOnClickListener { finish() }
         val list = findViewById<RecyclerView>(R.id.history_list)
         list.layoutManager = LinearLayoutManager(this)

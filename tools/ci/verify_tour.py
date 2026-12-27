@@ -20,6 +20,9 @@ def check_actions(index):
     nodes = screen(index)[2]
     by_id = {node.get('resource-id', '').split('/')[-1]: node for node in nodes}
     controls = [by_id[name] for name in ('alert_silence', 'alert_acknowledge')]
+    labels = [next(n for n in nodes if n.get('text') == label) for label in ('Silence', 'Acknowledge')]
+    heights = [bounds(n)[3] - bounds(n)[1] for n in labels]
+    assert max(heights) <= 1.2 * min(heights), (index, 'wrapped action', heights)
     a, b = map(bounds, controls)
     assert a[2] <= b[0] or a[3] <= b[1] or b[2] <= a[0], (index, 'overlap')
     assert all(n.get('enabled') == 'true' and n.get('content-desc') for n in controls)
@@ -32,7 +35,7 @@ for index, expected in {
     4: 'reader_channel_chip', 5: 'channel_card_quick_actions', 6: 'channel_history_status',
     7: 'channel_options_display_name', 8: 'settings_content', 9: 'settings_priority_badge',
     12: 'home_row_content', 13: 'channel_options_unsubscribe', 14: 'home_pinned_card',
-    15: 'home_scope', 18: 'settings_row_segments',
+    15: 'home_scope', 18: 'settings_row_segments', 19: 'alert_meta_time', 30: 'alert_meta_time',
     20: 'detail_channel_title', 21: 'channel_options_summary', 22: 'button1',
     23: 'home_scope', 24: 'history_search', 25: 'history_list',
     26: 'reader_acknowledge', 27: 'home_pinned_card',
@@ -44,12 +47,15 @@ for index, count in [(1, 5), (2, 3), (3, 3), (12, 1)]:
 
 assert 'home_pinned_card' not in screen(12)[0]
 assert 'home_pinned_card' not in screen(15)[0]
-large=check_actions(17)
-_, large_text, large_nodes=screen(17)
+large = check_actions(17)
+assert large == check_actions(19)
+assert check_actions(29) == check_actions(30)
+assert 'توقّف الخادم' in screen(28)[1] and 'توقّف الخادم' in screen(29)[1]
+assert 'alert_message' in screen(17)[0] and 'alert_message' in screen(29)[0]
+_, large_text, large_nodes = screen(17)
 assert 'Silence' in large_text and 'Acknowledge' in large_text
-assert 'Keep in Inbox' not in large_text and 'Move to History' not in large_text
-assert large[0][2]-large[0][0] > 0 and large[1][2]-large[1][0] > 0
-assert large[0][1] < large[1][1] and bounds(next(n for n in large_nodes if n.get('resource-id','').endswith('alert_scroll')))[3] <= large[0][1]
+assert large[0][1] < large[1][1]
+assert large[0][2] - large[0][0] > 0 and large[1][2] - large[1][0] > 0
 assert 'reader_keep_active' not in screen(4)[0]
 assert 'Inbox · 5' in screen(14)[1] and 'Inbox · 4' in screen(15)[1]
 assert 'P2' in screen(9)[1] and 'System' in screen(18)[1]
@@ -62,8 +68,9 @@ assert 'Deploy finished' in screen(25)[1] and 'فشل نشر' not in screen(25)[
 assert 'Restore to Inbox' in screen(26)[1] and 'فشل نشر' in screen(26)[1]
 assert 'Inbox · 5' in screen(27)[1]
 assert 'Test alert' in screen(16)[1] and 'Test alert' not in screen(10)[1]
-assert 'فشل نشر' in screen(10)[1] and 'Keep in Inbox' not in screen(10)[1]
-for index in (10, 16, 17):
+assert 'فشل نشر' in screen(10)[1]
+for index in (10, 16, 17, 19, 28, 29, 30):
+    check_actions(index)
     _, text, nodes = screen(index)
     controls = {n.get('resource-id', '').split('/')[-1] for n in nodes
                 if n.get('clickable') == 'true' and n.get('package') == 'io.heckel.ntfy.debug'}

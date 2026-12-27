@@ -41,8 +41,9 @@ class DemoSeedActivity : Activity() {
     private fun startTarget(screen: String, topic: String) {
         val intent = when (screen) {
             SCREEN_BEHAVIOR -> Intent(this, BehaviorSettingsActivity::class.java)
-            SCREEN_ALERT -> Intent(this, FullScreenAlertActivity::class.java)
+            SCREEN_ALERT, "alert-ar" -> Intent(this, FullScreenAlertActivity::class.java)
                 .putExtra(FullScreenAlertActivity.EXTRA_TEST, true)
+                .putExtra(FullScreenAlertActivity.EXTRA_TEST_ARABIC, screen == "alert-ar")
             SCREEN_DETAIL -> Intent(this, DetailActivity::class.java)
                 .putExtra(MainActivity.EXTRA_SUBSCRIPTION_ID, subscriptionIdFor(topic))
                 .putExtra(MainActivity.EXTRA_SUBSCRIPTION_BASE_URL, BASE_URL)

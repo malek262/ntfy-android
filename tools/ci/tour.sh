@@ -140,14 +140,18 @@ adb shell input keyevent KEYCODE_BACK
 shot 27-restored-inbox 2
 start alert
 shot 16-alert-preview 2
-start alert ar
-shot 28-alert-arabic 2
-start alert ar
+start alert-ar
 shot 28-alert-arabic 2
 adb shell wm size 880x1760
 adb shell settings put system font_scale 2.0
 start alert
 shot 17-alert-large-type 2
+$UI reveal-id alert_meta_time || dump_logs alert-time
+shot 19-alert-large-end 1
+start alert-ar
+shot 29-alert-large-arabic 1
+$UI reveal-id alert_meta_time || dump_logs alert-arabic-time
+shot 30-alert-large-arabic-end 1
 adb shell settings put system font_scale 1.0
 adb shell wm size reset
 

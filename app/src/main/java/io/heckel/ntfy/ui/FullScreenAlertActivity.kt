@@ -6,14 +6,12 @@ import android.app.KeyguardManager
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
-import android.text.TextPaint
-import android.view.Gravity
-import android.widget.LinearLayout
-import android.widget.Toast
+import android.content.res.ColorStateList
 import android.view.View
 import android.view.WindowManager
 import android.view.animation.DecelerateInterpolator
 import android.widget.TextView
+import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
@@ -194,15 +192,19 @@ class FullScreenAlertActivity : AppCompatActivity() {
             notification.priority >= 5 -> R.string.alert_urgent_label
             else -> R.string.alert_general_label
         })
-        kind.background = null
-        kind.setTextColor(if (previewMode) Design.textPrimary(this) else Design.priorityUrgentBorder(this))
+        val signal = if (previewMode) Design.warning(this) else Design.priorityUrgentBorder(this)
+        kind.setTextColor(signal)
+        kind.compoundDrawableTintList = ColorStateList.valueOf(signal)
         ViewCompat.setAccessibilityPaneTitle(findViewById(R.id.alert_root), kind.text)
-        bindChannelMark(findViewById(R.id.alert_channel_mark), name, subscription?.accentColor)
         channelName.text = name
         channelName.contentDescription = getString(R.string.alert_source, source)
         titleView.text = content.title
         titleView.isVisible = !content.title.isNullOrBlank()
-        titleView.textSize = if (content.title.orEmpty().length > 55) 24f else 28f
+        titleView.textSize = when {
+            resources.configuration.fontScale > 1.45f -> 23f
+            content.title.orEmpty().length > 55 -> 26f
+            else -> 32f
+        }
         ViewCompat.setAccessibilityHeading(titleView, true)
         message.isVisible = content.details.isNotBlank()
         // No links or other interactive spans on the lock screen.
@@ -211,7 +213,7 @@ class FullScreenAlertActivity : AppCompatActivity() {
         } else {
             content.displayDetails
         }
-        alignMessageDetails(titleView, message, content)
+        message.gravity = if (content.details.length > 180) android.view.Gravity.START else android.view.Gravity.CENTER
         metaTime.text = Design.formatExact(this, notification.timestamp)
         findViewById<View>(R.id.alert_silence).contentDescription = getString(
             if (previewMode) R.string.alert_action_silence else R.string.alert_silence_description)
@@ -299,10 +301,9 @@ class FullScreenAlertActivity : AppCompatActivity() {
 
     private fun sizeBell() {
         val config = resources.configuration
-        val available = (config.screenWidthDp - 48).coerceIn(80, 240)
-        val size = (config.screenHeightDp * 0.24f).toInt().coerceIn(92, 144).coerceAtMost(available)
+        val size = (config.screenHeightDp * 0.21f / config.fontScale.coerceAtLeast(1f)).toInt().coerceIn(62, 168)
         val block = findViewById<android.widget.FrameLayout>(R.id.alert_bell_block)
-        findViewById<View>(R.id.alert_aura).layoutParams.height = Design.dp(this, size + 12)
+        findViewById<View>(R.id.alert_aura).updateLayoutParams { height = Design.dp(this@FullScreenAlertActivity, size + 16) }
         block.layoutParams = block.layoutParams.apply {
             width = Design.dp(this@FullScreenAlertActivity, size)
             height = width
@@ -310,58 +311,26 @@ class FullScreenAlertActivity : AppCompatActivity() {
         for (i in 0 until block.childCount) {
             val child = block.getChildAt(i)
             child.layoutParams = child.layoutParams.apply {
-                width = (width * size / 200f).toInt()
+                width = (width * size / 116f).toInt()
                 height = width
             }
         }
     }
 
     private fun styleActions() {
-        val bar = findViewById<LinearLayout>(R.id.alert_actions)
         val config = resources.configuration
-        val buttons = listOf(R.id.alert_silence, R.id.alert_acknowledge).map { findViewById<LinearLayout>(it) }
-        val width = Design.dp(this, config.screenWidthDp - 56) / 2
-        val paint = TextPaint()
-        val stack = config.fontScale > 1.15f || config.screenHeightDp < 560 || buttons.any { button ->
-            val label = button.findViewById<TextView>(if (button.id == R.id.alert_silence)
-                R.id.alert_silence_label else R.id.alert_acknowledge_label)
-            paint.textSize = label.textSize
-            paint.typeface = label.typeface
-            paint.measureText(label.text.toString()) + Design.dp(this, 46) > width
-        }
-        if (stack) bar.orientation = LinearLayout.VERTICAL
-        if (stack) bar.setPadding(Design.dp(this, 16), 0, Design.dp(this, 16), Design.dp(this, 8))
-        buttons.forEachIndexed { i, button ->
-            button.background = HomeShapes.rounded(this, 14, if (i == 1) Design.accent(this) else Design.surfaceHigh(this))
-            button.foreground = HomeShapes.ripple(this, 14)
-            if (stack) {
-                val label = button.findViewById<TextView>(if (i == 0) R.id.alert_silence_label else R.id.alert_acknowledge_label)
-                val hint = button.findViewById<TextView>(if (i == 0) R.id.alert_silence_hint else R.id.alert_acknowledge_hint)
-                hint.isVisible = config.fontScale < 1.65f && config.screenHeightDp >= 480
-                button.orientation = LinearLayout.VERTICAL
-                button.gravity = Gravity.CENTER
-                button.minimumHeight = Design.dp(this, 64)
-                button.setPadding(Design.dp(this, 8), Design.dp(this, 8), Design.dp(this, 8), Design.dp(this, 8))
-                button.getChildAt(0).updateLayoutParams<LinearLayout.LayoutParams> {
-                    width = Design.dp(this@FullScreenAlertActivity, 20)
-                    height = Design.dp(this@FullScreenAlertActivity, 20)
-                }
-                label.updateLayoutParams<LinearLayout.LayoutParams> {
-                    width = LinearLayout.LayoutParams.MATCH_PARENT
-                    topMargin = Design.dp(this@FullScreenAlertActivity, 2)
-                    gravity = Gravity.CENTER
-                }
-                hint.updateLayoutParams<LinearLayout.LayoutParams> { gravity = Gravity.CENTER }
-                button.updateLayoutParams<LinearLayout.LayoutParams> {
-                    this.width = 0
-                    weight = 1f
-                    marginStart = if (i == 0) 0 else Design.dp(this@FullScreenAlertActivity, 8)
-                    topMargin = 0
-                }
-            } else {
-                button.orientation = LinearLayout.VERTICAL
-                button.gravity = Gravity.CENTER
-                button.minimumHeight = Design.dp(this, 92)
+        val compact = config.fontScale > 1.4f || config.screenHeightDp < 540
+        findViewById<View>(R.id.alert_silence_hint).isVisible = !compact
+        findViewById<View>(R.id.alert_acknowledge_hint).isVisible = !compact
+        listOf(R.id.alert_silence, R.id.alert_acknowledge).forEach { id ->
+            val button = findViewById<View>(id)
+            val primary = id == R.id.alert_acknowledge
+            button.background = HomeShapes.rounded(this, 16, if (primary) Design.accent(this) else Design.surfaceHigh(this))
+            button.foreground = HomeShapes.ripple(this, 16)
+            if (compact) {
+                val pad = Design.dp(this, 8)
+                button.minimumHeight = Design.dp(this, 52)
+                button.setPadding(pad, pad, pad, pad)
             }
         }
     }
