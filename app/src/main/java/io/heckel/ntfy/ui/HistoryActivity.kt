@@ -42,7 +42,13 @@ class HistoryActivity : AppCompatActivity() {
         list.adapter = adapter
         val search = findViewById<EditText>(R.id.history_search)
         search.background = HomeShapes.searchFieldBackground(this)
-        search.doAfterTextChanged { request.value = it.toString().trim() to PAGE_SIZE }
+        val clear = findViewById<View>(R.id.history_clear)
+        clear.setOnClickListener { search.text.clear() }
+        search.doAfterTextChanged {
+            clear.isVisible = !it.isNullOrEmpty()
+            request.value = it.toString().trim() to PAGE_SIZE
+            list.scrollToPosition(0)
+        }
         val more = findViewById<View>(R.id.history_more)
         more.setOnClickListener {
             val (query, limit) = request.value ?: return@setOnClickListener

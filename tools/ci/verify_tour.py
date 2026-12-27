@@ -41,6 +41,9 @@ def check_actions(index):
     assert max(heights) <= 1.2 * min(heights), (index, 'wrapped action', heights)
     a, b = map(bounds, controls)
     assert a[2] <= b[0] or a[3] <= b[1] or b[2] <= a[0], (index, 'overlap')
+    assert abs(a[1] - b[1]) <= 1 and abs(a[3] - b[3]) <= 1, (index, 'actions must share a row', a, b)
+    assert abs((a[2] - a[0]) - (b[2] - b[0])) <= 2, (index, 'actions must have equal widths', a, b)
+    assert all(by_id[name].get('text') for name in ('alert_silence_hint', 'alert_acknowledge_hint')), index
     assert all(n.get('enabled') == 'true' and n.get('content-desc') for n in controls)
     assert bounds(by_id['alert_scroll'])[3] <= min(a[1], b[1])
     return a, b
@@ -56,7 +59,7 @@ def check_message_end(index):
 for index in range(1, 36):
     png = next(Path('artifacts/screenshots').glob(f'{index:02d}-*.png')).read_bytes()
     assert png.startswith(b'\x89PNG\r\n\x1a\n') and png.endswith(b'IEND\xaeB`\x82'), (index, 'incomplete PNG')
-    expected_size = (880, 1540) if index >= 33 else (880, 1760) if index in (17, 19, 29, 30) else (1080, 2340)
+    expected_size = (880, 1540) if index in (33, 34, 35) else (880, 1760) if index in (17, 19, 29, 30) else (1080, 2340)
     assert struct.unpack('>II', png[16:24]) == expected_size, (index, 'unexpected device size', struct.unpack('>II', png[16:24]))
 
 for index, expected in {
@@ -92,7 +95,10 @@ assert 'توقّف الخادم' in screen(28)[1] and 'توقّف الخادم' 
 assert 'alert_message' in screen(17)[0] and 'alert_message' in screen(29)[0]
 _, large_text, large_nodes = screen(17)
 assert 'Silence' in large_text and 'Acknowledge' in large_text
-assert large[0][1] < large[1][1]
+assert large[0][2] < large[1][0]
+assert 'home_history' in screen(1)[0] and 'home_clear_filter' in screen(3)[0]
+assert 'history_clear' in screen(25)[0] and 'Undo' in screen(15)[1]
+assert 'Tags' in screen(5)[1] and 'Tags' in screen(4)[1]
 assert large[0][2] - large[0][0] > 0 and large[1][2] - large[1][0] > 0
 assert 'reader_keep_active' not in screen(4)[0]
 assert 'Inbox · 5' in screen(14)[1] and 'Inbox · 4' in screen(15)[1]

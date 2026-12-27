@@ -7,6 +7,7 @@ import android.content.Intent
 import android.content.res.ColorStateList
 import android.os.Build
 import android.os.Bundle
+import android.util.TypedValue
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
@@ -19,6 +20,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.core.view.doOnLayout
 import androidx.core.view.isVisible
 import androidx.core.view.updatePadding
 import androidx.core.view.updateLayoutParams
@@ -196,8 +198,10 @@ class FullScreenAlertActivity : AppCompatActivity() {
             else -> R.string.alert_general_label
         })
         val signal = if (previewMode) Design.warning(this) else Design.priorityUrgentBorder(this)
-        kind.setTextColor(signal)
-        TextViewCompat.setCompoundDrawableTintList(kind, ColorStateList.valueOf(signal))
+        val foreground = if (previewMode) Design.background(this) else signal
+        kind.setTextColor(foreground)
+        kind.background = if (previewMode) HomeShapes.rounded(this, 16, signal) else null
+        TextViewCompat.setCompoundDrawableTintList(kind, ColorStateList.valueOf(foreground))
         ViewCompat.setAccessibilityPaneTitle(findViewById(R.id.alert_root), kind.text)
         channelName.text = name
         channelName.contentDescription = getString(R.string.alert_source, source)
@@ -273,7 +277,12 @@ class FullScreenAlertActivity : AppCompatActivity() {
 
     private fun complete(target: Notification, result: Int) {
         if (notification !== target || isDestroyed) return
-        Toast.makeText(applicationContext, result, Toast.LENGTH_SHORT).show()
+        if (result == R.string.exec_acknowledged_toast && intent.getBooleanExtra(EXTRA_FROM_INBOX, false)) {
+            getSharedPreferences(MainActivity.PRIVATE_STATE_FILE, MODE_PRIVATE)
+                .edit().putString(MainActivity.PENDING_ALERT_RECOVERY, target.id).apply()
+        } else {
+            Toast.makeText(applicationContext, result, Toast.LENGTH_SHORT).show()
+        }
         if (result == R.string.alert_failed) acting = false else finish()
     }
 
@@ -304,7 +313,7 @@ class FullScreenAlertActivity : AppCompatActivity() {
 
     private fun sizeBell() {
         val config = resources.configuration
-        val compact = config.fontScale > 1.4f || config.screenHeightDp < 540
+        val compact = config.fontScale > 1.4f || config.screenHeightDp < 540 || config.screenWidthDp < 360
         val size = if (compact) 64 else (config.screenHeightDp * 0.21f).toInt().coerceIn(96, 168)
         val block = findViewById<android.widget.FrameLayout>(R.id.alert_bell_block)
         val aura = findViewById<AlertSignalView>(R.id.alert_aura)
@@ -315,6 +324,7 @@ class FullScreenAlertActivity : AppCompatActivity() {
             header.addView(aura, 0, LinearLayout.LayoutParams(Design.dp(this, 78), Design.dp(this, 74)))
             findViewById<TextView>(R.id.alert_kind).setCompoundDrawablesRelative(null, null, null, null)
             findViewById<View>(R.id.alert_kind).updatePadding(left = Design.dp(this, 6), right = Design.dp(this, 6))
+            channelName.textSize = 14f
             listOf(channelName, titleView, message, metaTime).forEach { label ->
                 label.updateLayoutParams<ViewGroup.MarginLayoutParams> {
                     topMargin = Design.dp(this@FullScreenAlertActivity, 6)
@@ -340,18 +350,38 @@ class FullScreenAlertActivity : AppCompatActivity() {
 
     private fun styleActions() {
         val config = resources.configuration
-        val compact = config.fontScale > 1.4f || config.screenHeightDp < 540
-        findViewById<View>(R.id.alert_silence_hint).isVisible = !compact
-        findViewById<View>(R.id.alert_acknowledge_hint).isVisible = !compact
+        val compact = config.fontScale > 1.4f || config.screenHeightDp < 540 || config.screenWidthDp < 360
+        if (compact) {
+            findViewById<View>(R.id.alert_actions).updateLayoutParams<ViewGroup.MarginLayoutParams> {
+                marginStart = Design.dp(this@FullScreenAlertActivity, 12)
+                marginEnd = marginStart
+            }
+        }
+        findViewById<View>(R.id.alert_silence_icon).isVisible = !compact
+        findViewById<View>(R.id.alert_ack_icon).isVisible = !compact
         listOf(R.id.alert_silence, R.id.alert_acknowledge).forEach { id ->
             val button = findViewById<View>(id)
             val primary = id == R.id.alert_acknowledge
             button.background = HomeShapes.rounded(this, 16, if (primary) Design.accent(this) else Design.surfaceHigh(this))
             button.foreground = HomeShapes.ripple(this, 16)
             if (compact) {
-                val pad = Design.dp(this, 8)
-                button.minimumHeight = Design.dp(this, 52)
-                button.setPadding(pad, pad, pad, pad)
+                button.updatePadding(top = Design.dp(this, 8), bottom = Design.dp(this, 8))
+            }
+        }
+        fitPair(R.id.alert_silence_label, R.id.alert_acknowledge_label)
+        fitPair(R.id.alert_silence_hint, R.id.alert_acknowledge_hint)
+    }
+
+    // Share the largest size that fits both halves. Never ellipsize an action or its outcome.
+    private fun fitPair(first: Int, second: Int) {
+        val labels = listOf(findViewById<TextView>(first), findViewById<TextView>(second))
+        findViewById<View>(R.id.alert_actions).doOnLayout {
+            val width = labels.minOf { it.width } - Design.dp(this, 2)
+            val measured = labels.maxOf { it.paint.measureText(it.text.toString()) }
+            if (width > 0 && measured > width) {
+                // Android 14 scales sp non-linearly. Fit the actual measured glyphs in pixels.
+                val size = labels.first().textSize * width / measured
+                labels.forEach { it.setTextSize(TypedValue.COMPLEX_UNIT_PX, size) }
             }
         }
     }
@@ -394,6 +424,7 @@ class FullScreenAlertActivity : AppCompatActivity() {
 
         // Preview mode: no database access, no notification or message changes
         const val EXTRA_TEST = "io.heckel.ntfy.EXTRA_TEST"
+        const val EXTRA_FROM_INBOX = "io.heckel.ntfy.EXTRA_FROM_INBOX"
         // Preview mode with an Arabic sample message, to verify RTL mirroring and direction
         const val EXTRA_TEST_ARABIC = "io.heckel.ntfy.EXTRA_TEST_ARABIC"
         private const val PREVIEW_NOTIFICATION_ID = "preview"

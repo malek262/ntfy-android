@@ -185,7 +185,6 @@ class BehaviorSettingsActivity : AppCompatActivity() {
 
         val chips = listOf(
             R.string.settings_behavior_chip_overlay to Permission.OVERLAY,
-            R.string.settings_behavior_chip_dnd to Permission.DND,
             R.string.settings_behavior_chip_unrestricted to Permission.BATTERY
         )
         chips.forEach { (labelRes, permission) ->
@@ -217,7 +216,7 @@ class BehaviorSettingsActivity : AppCompatActivity() {
         val overlay = canUseFullScreenIntent()
         val dnd = notificationManager.isNotificationPolicyAccessGranted()
         val battery = powerManager.isIgnoringBatteryOptimizations(packageName)
-        val ready = BehaviorSettingsLogic.readyPermissionCount(overlay, dnd, battery)
+        val ready = BehaviorSettingsLogic.requiredPermissionCount(overlay, battery)
 
         val headerIndex = content.indexOfChild(permissionCountView?.parent as? View ?: return)
         fun granted(chip: PermissionChip) = when (chip.permission) {
@@ -232,32 +231,21 @@ class BehaviorSettingsActivity : AppCompatActivity() {
             }
             val isReady = granted(chip)
 
-            val optional = chip.permission == Permission.DND
-            val stateColor = when {
-                isReady -> Design.textMetadata(this)
-                optional -> Design.textSecondary(this)
-                else -> Design.warning(this)
-            }
-            chip.action.setTextColor(if (optional) Design.accentBright(this) else Design.warning(this))
-            chip.icon.setImageResource(
-                when {
-                    isReady -> R.drawable.settings_ic_check
-                    optional -> R.drawable.settings_ic_do_not_disturb_off
-                    else -> R.drawable.settings_ic_warning
-                }
-            )
+            val stateColor = if (isReady) Design.textMetadata(this) else Design.warning(this)
+            chip.action.setTextColor(Design.warning(this))
+            chip.icon.setImageResource(if (isReady) R.drawable.settings_ic_check else R.drawable.settings_ic_warning)
             chip.icon.setColorFilter(stateColor)
             chip.label.setTextColor(
                 if (isReady) Design.textPrimary(this) else Design.textSecondary(this)
             )
             chip.state.setText(when (chip.permission) {
                 Permission.OVERLAY -> R.string.settings_behavior_help_overlay
-                Permission.DND -> R.string.settings_behavior_help_dnd
+                Permission.DND -> R.string.settings_behavior_dnd_blocked
                 Permission.BATTERY -> R.string.settings_behavior_help_battery
             })
             chip.state.visibility = if (isReady) View.GONE else View.VISIBLE
             chip.action.visibility = if (isReady) View.GONE else View.VISIBLE
-            chip.view.background = chipBackground(isReady || optional)
+            chip.view.background = chipBackground(isReady)
             chip.view.contentDescription = getString(
                 R.string.settings_behavior_chip_description,
                 chip.label.text,
@@ -278,7 +266,7 @@ class BehaviorSettingsActivity : AppCompatActivity() {
 
         permissionCountView?.text = getString(R.string.settings_behavior_permissions_ready, ready)
         permissionCountView?.setTextColor(
-            if (BehaviorSettingsLogic.isPermissionSetComplete(ready)) Design.accentBright(this)
+            if (BehaviorSettingsLogic.areRequiredPermissionsComplete(ready)) Design.accentBright(this)
             else Design.warning(this)
         )
     }

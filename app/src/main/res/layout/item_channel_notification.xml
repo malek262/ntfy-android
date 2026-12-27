@@ -91,8 +91,34 @@
                 android:minHeight="28dp"
                 android:layout_marginEnd="8dp"
                 android:fontFamily="@font/inter_semibold" />
+            <TextView
+                android:id="@+id/channel_card_timestamp"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:gravity="end"
+                android:layout_height="wrap_content"
+                android:fontFamily="@font/inter_medium"
+                android:textSize="12sp"
+                android:textColor="@color/exec_text_metadata" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/channel_card_pills"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:visibility="gone">
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="8dp"
+                android:fontFamily="@font/inter_medium"
+                android:text="@string/exec_reader_tags_description"
+                android:textColor="@color/exec_text_metadata"
+                android:textSize="11sp" />
             <HorizontalScrollView
-                android:id="@+id/channel_card_pills"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
@@ -103,13 +129,6 @@
                     android:layout_height="wrap_content"
                     android:orientation="horizontal" />
             </HorizontalScrollView>
-            <TextView
-                android:id="@+id/channel_card_timestamp"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:fontFamily="@font/inter_medium"
-                android:textSize="12sp"
-                android:textColor="@color/exec_text_metadata" />
         </LinearLayout>
 
         <ImageView

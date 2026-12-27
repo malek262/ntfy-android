@@ -142,8 +142,33 @@
                     android:fontFamily="@font/jetbrains_mono_medium"
                     android:textSize="12sp" />
 
+                <TextView
+                    android:id="@+id/reader_timestamp"
+                    android:layout_width="0dp"
+                    android:layout_weight="1"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="@font/jetbrains_mono_regular"
+                    android:gravity="end"
+                    android:textColor="@color/exec_text_metadata"
+                    android:textSize="12sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/reader_tags_scroll"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="8dp"
+                    android:fontFamily="@font/inter_medium"
+                    android:text="@string/exec_reader_tags_description"
+                    android:textColor="@color/exec_text_metadata"
+                    android:textSize="12sp" />
                 <HorizontalScrollView
-                    android:id="@+id/reader_tags_scroll"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
@@ -154,15 +179,6 @@
                         android:layout_height="wrap_content"
                         android:orientation="horizontal" />
                 </HorizontalScrollView>
-                <TextView
-                    android:id="@+id/reader_timestamp"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:maxWidth="162dp"
-                    android:fontFamily="@font/jetbrains_mono_regular"
-                    android:gravity="end"
-                    android:textColor="@color/exec_text_metadata"
-                    android:textSize="12sp" />
             </LinearLayout>
 
             <TextView
@@ -175,7 +191,7 @@
                 android:fontFamily="@font/space_grotesk_medium"
                 android:lineSpacingExtra="2dp"
                 android:textColor="@color/exec_text_primary"
-                android:textSize="20sp" />
+                android:textSize="22sp" />
 
 
             <TextView

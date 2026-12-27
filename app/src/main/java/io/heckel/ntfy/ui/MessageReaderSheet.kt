@@ -271,7 +271,7 @@ class MessageReaderSheet : BottomSheetDialogFragment() {
 
         // Single-character tags read as a close button and are dropped
         val tagList = MessagePreview.visibleTags(splitTags(notification.tags)).take(MAX_TAGS)
-        tagsScroll.visibility = if (tagList.isNotEmpty()) View.VISIBLE else View.INVISIBLE
+        tagsScroll.isVisible = tagList.isNotEmpty()
         tags.removeAllViews()
         tagList.forEach { tag ->
             tags.addView(ChannelBadgeKit.tagChip(context, tag, marginEndDp = 6))

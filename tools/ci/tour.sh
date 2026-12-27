@@ -141,13 +141,14 @@ $UI tap-id alert_silence || dump_logs silence
 shot 14-after-silence 1
 $UI tap-id home_pinned_takeover || dump_logs reopen-alert
 $UI tap-id alert_acknowledge || dump_logs acknowledge
-shot 15-after-ack 2
-$UI tap-id home_overflow || dump_logs home-more
-$UI tap-text "Message history" || dump_logs global-history
+shot 15-after-ack 1
+$UI tap-id home_history || dump_logs global-history
 shot 24-global-history 2
 $UI tap-id history_search || dump_logs history-search
 adb shell input text 07dc266
 shot 25-history-query 2
+$UI tap-id history_clear || dump_logs history-clear
+$UI wait-text provider.internal || dump_logs history-unfiltered
 adb shell input keyevent KEYCODE_BACK
 start home
 $UI tap-id home_overflow || dump_logs restore-more

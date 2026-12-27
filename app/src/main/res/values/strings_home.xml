@@ -45,6 +45,7 @@
     <string name="home_tab_all">Inbox</string>
     <string name="home_all_channels">All channels</string>
     <string name="home_open_channel">Open channel</string>
+    <string name="home_clear_filter">Clear filter</string>
     <string name="home_channel_search">Find a channel</string>
     <string name="home_scope_count">%1$s · %2$d</string>
     <string name="home_scope_important">Important · %1$d\nHigh and urgent</string>

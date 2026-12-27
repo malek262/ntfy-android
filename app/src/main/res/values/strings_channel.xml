@@ -44,7 +44,7 @@
     <string name="channel_options_auto_clear_manual">Wait for acknowledgement</string>
     <string name="channel_options_alert_mode_label">Screen behavior for this channel</string>
     <string name="channel_options_alert_mode_global">Follow priority rules</string>
-    <string name="channel_options_alert_mode_always_wake">Wake screen and keep full-screen rules</string>
+    <string name="channel_options_alert_mode_always_wake">Always wake • Full screen by priority</string>
     <string name="channel_options_alert_mode_full_screen">Full screen for all priorities</string>
     <string name="channel_options_alert_mode_silent">Do not wake the screen</string>
     <string name="channel_options_topic_label">Topic URL</string>

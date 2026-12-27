@@ -35,6 +35,7 @@ import androidx.core.view.isVisible
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.snackbar.Snackbar
 import com.bumptech.glide.Glide
 import com.google.android.material.button.MaterialButton
 import com.stfalcon.imageviewer.StfalconImageViewer
@@ -377,12 +378,23 @@ class DetailAdapter(
             readFullView.setOnClickListener { onClick(notification) }
             if (showQuickActions) {
                 acknowledgeView.setOnClickListener {
-                    lifecycleScope.launch(Dispatchers.IO) {
-                        InboxActions.acknowledge(context, repository, notification)
+                    lifecycleScope.launch(Dispatchers.Main) {
+                        kotlinx.coroutines.withContext(Dispatchers.IO) {
+                            InboxActions.acknowledge(context, repository, notification)
+                        }
+                        if (activity.isFinishing || activity.isDestroyed) return@launch
+                        val bar = Snackbar.make(activity.findViewById<View>(android.R.id.content),
+                            R.string.exec_acknowledged_toast, Snackbar.LENGTH_LONG)
+                        activity.findViewById<View>(R.id.detail_composer_container)?.takeIf { it.isVisible }?.let {
+                            bar.setAnchorView(it)
+                        }
+                        bar.setAction(R.string.home_undo) {
+                            lifecycleScope.launch(Dispatchers.IO) { repository.restoreNotificationToActive(notification.id) }
+                        }.setBackgroundTint(Design.surfaceHighest(context))
+                            .setTextColor(Design.textPrimary(context))
+                            .setActionTextColor(Design.accentBright(context))
+                            .show()
                     }
-                    Toast
-                        .makeText(context, R.string.exec_acknowledged_toast, Toast.LENGTH_SHORT)
-                        .show()
                 }
                 snoozeView.setOnClickListener {
                     lifecycleScope.launch(Dispatchers.IO) {
@@ -414,7 +426,7 @@ class DetailAdapter(
                 tagsView.addView(ChannelBadgeKit.tagChip(context, tag, marginEndDp = 4))
             }
 
-            pillsView.visibility = if (tags.isNotEmpty()) View.VISIBLE else View.INVISIBLE
+            pillsView.visibility = if (tags.isNotEmpty()) View.VISIBLE else View.GONE
         }
 
         // 12dp radius; urgent rows use surface-high plus the 12% red tint overlay

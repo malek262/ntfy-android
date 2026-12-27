@@ -478,15 +478,18 @@ class ChannelOptionsSheet : BottomSheetDialogFragment() {
 
     private fun confirmUnsubscribe() {
         val current = draft ?: return
-        MaterialAlertDialogBuilder(requireContext())
-            .setTitle(getString(R.string.channel_options_unsubscribe_confirm_title,
-                io.heckel.ntfy.util.subscriptionTopicShortUrl(current)))
+        val address = io.heckel.ntfy.util.subscriptionTopicShortUrl(current)
+        val identity = current.displayName?.takeIf { it.isNotBlank() }?.let { "$it ($address)" } ?: address
+        val confirmation = MaterialAlertDialogBuilder(requireContext())
+            .setTitle(getString(R.string.channel_options_unsubscribe_confirm_title, identity))
             .setMessage(R.string.channel_options_unsubscribe_confirm_message)
             .setNegativeButton(R.string.channel_options_unsubscribe_confirm_negative, null)
             .setPositiveButton(R.string.channel_options_unsubscribe_confirm_positive) { _, _ ->
                 unsubscribe(current)
             }
             .show()
+        confirmation.getButton(android.content.DialogInterface.BUTTON_POSITIVE).setTextColor(Design.danger(requireContext()))
+        confirmation.getButton(android.content.DialogInterface.BUTTON_NEGATIVE).setTextColor(Design.textSecondary(requireContext()))
     }
 
     private fun unsubscribe(subscription: Subscription) {

@@ -6,7 +6,7 @@
     android:paddingVertical="10dp"
     android:paddingHorizontal="6dp"
     android:gravity="center_vertical"
-    android:breakStrategy="balanced"
+    android:breakStrategy="simple"
     android:hyphenationFrequency="none"
     android:textDirection="firstStrong"
     android:fontFamily="@font/inter_medium"

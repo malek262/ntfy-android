@@ -149,83 +149,72 @@
         android:layout_height="wrap_content"
         android:layout_marginHorizontal="20dp"
         android:layout_marginBottom="12dp"
-        android:orientation="vertical"
+        android:orientation="horizontal"
+        android:baselineAligned="false"
         android:paddingVertical="8dp"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent">
         <LinearLayout
             android:id="@+id/alert_silence"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            android:layout_height="match_parent"
             android:clickable="true"
             android:focusable="true"
-            android:gravity="center_vertical"
+            android:gravity="center"
             android:minHeight="64dp"
-            android:orientation="horizontal"
-            android:paddingHorizontal="18dp"
-            android:paddingVertical="8dp">
+            android:orientation="vertical"
+            android:paddingHorizontal="6dp"
+            android:paddingVertical="12dp">
             <ImageView
                 android:id="@+id/alert_silence_icon"
                 android:layout_width="22dp"
                 android:layout_height="22dp"
+                android:layout_marginBottom="6dp"
                 android:importantForAccessibility="no"
                 android:src="@drawable/alert_ic_volume_off"
                 app:tint="@color/exec_text_primary" />
-            <LinearLayout
-                android:id="@+id/alert_silence_text"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="12dp"
-                android:layout_weight="1"
-                android:orientation="vertical">
-                <TextView android:id="@+id/alert_silence_label" android:layout_width="match_parent"
-                    android:layout_height="wrap_content" android:fontFamily="@font/inter_semibold"
-                    android:importantForAccessibility="no" android:text="@string/alert_action_silence"
-                    android:textColor="@color/exec_white" android:textSize="16sp" />
-                <TextView android:id="@+id/alert_silence_hint" android:layout_width="match_parent"
-                    android:layout_height="wrap_content" android:layout_marginTop="2dp"
-                    android:fontFamily="@font/inter_regular" android:importantForAccessibility="no"
-                    android:text="@string/alert_silence_hint" android:textColor="@color/exec_text_secondary"
-                    android:textSize="13sp" />
-            </LinearLayout>
+            <TextView android:id="@+id/alert_silence_label" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:fontFamily="@font/inter_semibold"
+                android:gravity="center" android:importantForAccessibility="no" android:text="@string/alert_action_silence"
+                android:textColor="@color/exec_white" android:textSize="16sp" />
+            <TextView android:id="@+id/alert_silence_hint" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:layout_marginTop="2dp" android:gravity="center"
+                android:fontFamily="@font/inter_regular" android:importantForAccessibility="no"
+                android:text="@string/alert_silence_hint" android:textColor="@color/exec_text_secondary"
+                android:textSize="13sp" />
         </LinearLayout>
         <LinearLayout
             android:id="@+id/alert_acknowledge"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            android:layout_height="match_parent"
+            android:layout_marginStart="12dp"
             android:clickable="true"
             android:focusable="true"
-            android:gravity="center_vertical"
+            android:gravity="center"
             android:minHeight="64dp"
-            android:orientation="horizontal"
-            android:paddingHorizontal="18dp"
-            android:paddingVertical="8dp">
+            android:orientation="vertical"
+            android:paddingHorizontal="6dp"
+            android:paddingVertical="12dp">
             <ImageView
                 android:id="@+id/alert_ack_icon"
                 android:layout_width="22dp"
                 android:layout_height="22dp"
+                android:layout_marginBottom="6dp"
                 android:importantForAccessibility="no"
                 android:src="@drawable/alert_ic_check_circle"
                 app:tint="@color/exec_on_accent_strong" />
-            <LinearLayout
-                android:id="@+id/alert_acknowledge_text"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="12dp"
-                android:layout_weight="1"
-                android:orientation="vertical">
-                <TextView android:id="@+id/alert_acknowledge_label" android:layout_width="match_parent"
-                    android:layout_height="wrap_content" android:fontFamily="@font/inter_semibold"
-                    android:importantForAccessibility="no" android:text="@string/alert_action_acknowledge"
-                    android:textColor="@color/exec_on_accent_strong" android:textSize="16sp" />
-                <TextView android:id="@+id/alert_acknowledge_hint" android:layout_width="match_parent"
-                    android:layout_height="wrap_content" android:layout_marginTop="2dp"
-                    android:fontFamily="@font/inter_medium" android:importantForAccessibility="no"
-                    android:text="@string/alert_ack_hint" android:textColor="@color/exec_on_accent_strong"
-                    android:textSize="13sp" />
-            </LinearLayout>
+            <TextView android:id="@+id/alert_acknowledge_label" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:fontFamily="@font/inter_semibold"
+                android:gravity="center" android:importantForAccessibility="no" android:text="@string/alert_action_acknowledge"
+                android:textColor="@color/exec_on_accent_strong" android:textSize="16sp" />
+            <TextView android:id="@+id/alert_acknowledge_hint" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:layout_marginTop="2dp" android:gravity="center"
+                android:fontFamily="@font/inter_medium" android:importantForAccessibility="no"
+                android:text="@string/alert_ack_hint" android:textColor="@color/exec_on_accent_strong"
+                android:textSize="13sp" />
         </LinearLayout>
     </LinearLayout>
 </androidx.constraintlayout.widget.ConstraintLayout>

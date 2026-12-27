@@ -216,6 +216,7 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
         statusLabel = findViewById(R.id.home_status_label)
         statusBell = findViewById(R.id.home_status_bell)
         statusBell.setOnClickListener { onNotificationSettingsClick(enable = repository.getGlobalMutedUntil() != 0L) }
+        findViewById<View>(R.id.home_history).setOnClickListener { startActivity(Intent(this, HistoryActivity::class.java)) }
         overflowButton = findViewById(R.id.home_overflow)
         overflowButton.setOnClickListener { showHomeOverflowMenu(it) }
 
@@ -242,6 +243,10 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
         channelFilter = findViewById(R.id.home_channel_filter)
         scopeLabel = findViewById(R.id.home_scope)
         channelFilter.setOnClickListener { showChannelFilter() }
+        findViewById<View>(R.id.home_clear_filter).setOnClickListener {
+            channelId = null
+            renderActiveFeed()
+        }
         if (resources.configuration.fontScale > 1.2f || resources.configuration.screenWidthDp < 360) {
             scopeLabel.maxWidth = Design.dp(this, 124)
         }
@@ -514,6 +519,17 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
         showHideConnectionErrorMenuItem(connectionDetails)
         showHideNoNetworkBanner()
         renderActiveFeed() // Density/quick action preferences may have changed in settings
+        // The lock-screen activity is singleTask. Offer recovery on return to this inbox only.
+        val activityState = getSharedPreferences(PRIVATE_STATE_FILE, MODE_PRIVATE)
+        activityState.getString(PENDING_ALERT_RECOVERY, null)?.let { id ->
+            lifecycleScope.launch {
+                val current = withContext(Dispatchers.IO) { repository.getNotification(id) }
+                activityState.edit().remove(PENDING_ALERT_RECOVERY).apply()
+                if (current != null && current.isAcknowledged && current.isArchived && !current.deleted) {
+                    offerRestore(id)
+                }
+            }
+        }
         updateStatusChip()
         // Rebind the cards when density, quick action or time format preferences changed in settings
         val signature = listOf(repository.getCardDensity(), repository.getCardQuickActions(), repository.getTimeFormat()).hashCode()
@@ -922,6 +938,7 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
     private fun openTakeover(notification: Notification) {
         startActivity(
             Intent(this, FullScreenAlertActivity::class.java)
+                .putExtra(FullScreenAlertActivity.EXTRA_FROM_INBOX, true)
                 .putExtra(NotificationService.EXTRA_NOTIFICATION_ID, notification.id)
         )
     }
@@ -948,12 +965,18 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
             setHint(R.string.home_channel_search)
             setSingleLine(true)
             minHeight = Design.dp(context, 48)
+            background = HomeShapes.searchFieldBackground(context)
+            setTextColor(Design.textPrimary(context))
+            setHintTextColor(Design.textMetadata(context))
+            textSize = 15f
+            val inset = Design.dp(context, 16)
+            setPadding(inset, 0, inset, 0)
         }
         val list = ListView(this).apply { choiceMode = android.widget.AbsListView.CHOICE_MODE_SINGLE }
         val container = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             val padding = Design.dp(context, 16)
-            setPadding(padding, 0, padding, 0)
+            setPadding(padding, padding, padding, 0)
             addView(search)
             addView(list)
         }
@@ -963,10 +986,17 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
             val rows = listOf<Subscription?>(null) + subscriptions.filter {
                 displayName(appBaseUrl, it).contains(query, true) || it.topic.contains(query, true)
             }
-            val labels = rows.map { sub ->
+            val labels: List<CharSequence> = rows.map { sub ->
                 if (sub == null) getString(R.string.home_all_channels) else {
                     val name = displayName(appBaseUrl, sub)
-                    if (sub.displayName.isNullOrBlank()) name else "$name\n${topicShortUrl(sub.baseUrl, sub.topic)}"
+                    if (sub.displayName.isNullOrBlank()) name else android.text.SpannableStringBuilder(name).apply {
+                        append('\n')
+                        val start = length
+                        append(topicShortUrl(sub.baseUrl, sub.topic))
+                        setSpan(android.text.style.RelativeSizeSpan(0.86f), start, length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                        setSpan(android.text.style.ForegroundColorSpan(Design.textMetadata(this@MainActivity)),
+                            start, length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                    }
                 }
             }
             list.adapter = ArrayAdapter(this, R.layout.item_channel_filter, labels)
@@ -1033,6 +1063,7 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
         channelFilter.text = channelId?.let { names[it] } ?: getString(R.string.home_all_channels)
         channelFilter.contentDescription = getString(R.string.home_filter_by, channelFilter.text)
         channelFilter.isSelected = channelId != null
+        findViewById<View>(R.id.home_filter_actions).isVisible = channelId != null
         findViewById<View>(R.id.home_open_channel).isVisible = channelId != null
 
         val pinned = filtered.firstOrNull { it.priority >= PRIORITY_MAX }
@@ -1114,13 +1145,13 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
     private fun onAcknowledgeClick(notification: Notification) {
         lifecycleScope.launch(Dispatchers.IO) {
             InboxActions.acknowledge(applicationContext, repository, notification)
-            withContext(Dispatchers.Main) {
-                showUndoSnackbar(getString(R.string.exec_acknowledged_toast)) {
-                    lifecycleScope.launch(Dispatchers.IO) {
-                        repository.restoreNotificationToActive(notification.id)
-                    }
-                }
-            }
+            withContext(Dispatchers.Main) { offerRestore(notification.id) }
+        }
+    }
+
+    private fun offerRestore(id: String) {
+        showUndoSnackbar(getString(R.string.exec_acknowledged_toast)) {
+            lifecycleScope.launch(Dispatchers.IO) { repository.restoreNotificationToActive(id) }
         }
     }
 
@@ -1145,6 +1176,9 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
         val snackbar = Snackbar.make(findViewById(R.id.home_root), message, Snackbar.LENGTH_LONG)
         snackbar.duration = UNDO_SNACKBAR_MILLIS
         snackbar.setAnchorView(bottomNav)
+        snackbar.setBackgroundTint(Design.surfaceHighest(this))
+        snackbar.setTextColor(Design.textPrimary(this))
+        snackbar.setActionTextColor(Design.accentBright(this))
         snackbar.setAction(R.string.home_undo) { onUndo() }
         snackbar.show()
     }
@@ -1298,6 +1332,8 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
 
         private const val STATE_IMPORTANT = "importantOnly"
         private const val STATE_CHANNEL = "channelId"
+        const val PENDING_ALERT_RECOVERY = "pendingAlertRecovery"
+        const val PRIVATE_STATE_FILE = "main_activity_state"
 
         // Undo window of the acknowledge / clear-all snackbars
         private const val UNDO_SNACKBAR_MILLIS = 5000

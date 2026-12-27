@@ -166,24 +166,20 @@ class BehaviorSettingsLogicTest {
         )
     }
 
-    // --- readyPermissionCount() ---
-
     @Test
-    fun readyPermissionCountCountsGrantedPermissions() {
-        assertEquals(3, BehaviorSettingsLogic.readyPermissionCount(true, true, true))
-        assertEquals(2, BehaviorSettingsLogic.readyPermissionCount(true, false, true))
-        assertEquals(1, BehaviorSettingsLogic.readyPermissionCount(false, false, true))
-        assertEquals(0, BehaviorSettingsLogic.readyPermissionCount(false, false, false))
+    fun readinessRequiresBothFullScreenAndBackgroundDelivery() {
+        for (overlay in listOf(true, false)) for (battery in listOf(true, false)) {
+            val count = BehaviorSettingsLogic.requiredPermissionCount(overlay, battery)
+            assertEquals(overlay && battery, BehaviorSettingsLogic.areRequiredPermissionsComplete(count))
+        }
     }
 
-    // --- isPermissionSetComplete() ---
-
     @Test
-    fun permissionSetIsOnlyCompleteAtThree() {
-        assertEquals(3, BehaviorSettingsLogic.PERMISSION_TOTAL)
-        assertFalse(BehaviorSettingsLogic.isPermissionSetComplete(0))
-        assertFalse(BehaviorSettingsLogic.isPermissionSetComplete(1))
-        assertFalse(BehaviorSettingsLogic.isPermissionSetComplete(2))
-        assertTrue(BehaviorSettingsLogic.isPermissionSetComplete(3))
+    fun onlyRequiredPermissionsAffectReadiness() {
+        assertEquals(2, BehaviorSettingsLogic.requiredPermissionCount(true, true))
+        assertEquals(1, BehaviorSettingsLogic.requiredPermissionCount(true, false))
+        assertEquals(0, BehaviorSettingsLogic.requiredPermissionCount(false, false))
+        assertTrue(BehaviorSettingsLogic.areRequiredPermissionsComplete(2))
+        assertFalse(BehaviorSettingsLogic.areRequiredPermissionsComplete(1))
     }
 }

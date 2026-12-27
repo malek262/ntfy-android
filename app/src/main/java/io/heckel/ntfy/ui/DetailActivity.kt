@@ -598,10 +598,14 @@ class DetailActivity : AppCompatActivity(), NotificationFragment.NotificationSet
         messageBarText.setHintTextColor(Design.textMetadata(this))
         messageBarExpandButton.setColorFilter(Design.textSecondary(this))
 
-        // Filled accent button: the icon must use the strong on-accent tone (6.7:1)
-        messageBarPublishButton.backgroundTintList = ColorStateList.valueOf(Design.accent(this))
-        messageBarPublishButton.imageTintList =
-            ColorStateList.valueOf(ContextCompat.getColor(this, R.color.exec_on_accent_strong))
+        fun styleSendButton(hasText: Boolean) {
+            messageBarPublishButton.backgroundTintList = ColorStateList.valueOf(
+                if (hasText) Design.accent(this) else Design.surfaceHigh(this))
+            messageBarPublishButton.imageTintList = ColorStateList.valueOf(
+                if (hasText) ContextCompat.getColor(this, R.color.exec_on_accent_strong) else Design.textPrimary(this))
+        }
+        styleSendButton(!messageBarText.text.isNullOrEmpty())
+        messageBarText.doAfterTextChanged { styleSendButton(!it.isNullOrEmpty()) }
     }
 
     // The list is already constrained above the composer. Only the floating action overlaps it.

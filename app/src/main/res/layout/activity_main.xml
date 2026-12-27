@@ -487,6 +487,15 @@
                         </LinearLayout>
 
                         <ImageButton
+                                android:id="@+id/home_history"
+                                android:layout_width="48dp"
+                                android:layout_height="48dp"
+                                android:background="?attr/selectableItemBackgroundBorderless"
+                                android:contentDescription="@string/home_history"
+                                android:tooltipText="@string/home_history"
+                                android:src="@drawable/home_ic_history"
+                                app:tint="@color/exec_text_secondary" />
+                        <ImageButton
                                 android:id="@+id/home_status_bell"
                                 android:layout_width="48dp"
                                 android:layout_height="48dp"
@@ -518,7 +527,7 @@
                     <FrameLayout
                             android:layout_width="match_parent"
                             android:layout_height="48dp"
-                            android:layout_marginTop="12dp">
+                            android:layout_marginTop="8dp">
 
                         <ImageView
                                 android:layout_width="18dp"
@@ -566,7 +575,7 @@
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:id="@+id/home_filter_row"
-                            android:layout_marginTop="8dp"
+                            android:layout_marginTop="4dp"
                             android:gravity="center_vertical"
                             android:orientation="horizontal">
                         <TextView
@@ -576,7 +585,7 @@
                                 android:maxWidth="152dp"
                                 android:fontFamily="@font/inter_semibold"
                                 android:textColor="@color/exec_text_primary"
-                                android:textSize="15sp" />
+                                android:textSize="16sp" />
                         <TextView
                                 android:id="@+id/home_channel_filter"
                                 android:layout_width="0dp"
@@ -595,16 +604,35 @@
                                 android:textSize="14sp" />
                     </LinearLayout>
 
-                    <TextView
+                    <LinearLayout
+                            android:id="@+id/home_filter_actions"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal"
+                            android:visibility="gone">
+                        <TextView
+                            android:id="@+id/home_clear_filter"
+                            android:layout_width="0dp"
+                            android:layout_weight="1"
+                            android:layout_height="wrap_content"
+                            android:gravity="start|center_vertical"
+                            android:minHeight="48dp"
+                            android:background="?attr/selectableItemBackground"
+                            android:text="@string/home_clear_filter"
+                            android:textColor="@color/exec_text_secondary"
+                            android:textSize="14sp" />
+                        <TextView
                             android:id="@+id/home_open_channel"
-                            android:layout_width="wrap_content"
+                            android:layout_width="0dp"
+                            android:layout_weight="1"
                             android:layout_height="wrap_content"
                             android:layout_gravity="end"
                             android:background="?attr/selectableItemBackground"
                             android:drawableEnd="@drawable/reader_ic_chevron_end"
                             android:drawableTint="@color/exec_text_primary"
                             android:fontFamily="@font/inter_semibold"
-                            android:gravity="center_vertical"
+                            android:gravity="end|center_vertical"
                             android:minHeight="48dp"
                             android:paddingStart="12dp"
                             android:paddingEnd="4dp"
@@ -612,6 +640,7 @@
                             android:textColor="@color/exec_text_primary"
                             android:textSize="14sp"
                             android:visibility="gone" />
+                    </LinearLayout>
 
                     <!-- Pinned urgent notification -->
                     <include layout="@layout/home_pinned_card" />

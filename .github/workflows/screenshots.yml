@@ -50,7 +50,7 @@ jobs:
           avd-name: narrow
           pre-emulator-launch-script: bash tools/ci/phone-size.sh narrow 1540
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader -feature -Vulkan -no-snapshot -noaudio -no-boot-anim -camera-back none
+          emulator-options: -no-window -gpu off -feature -Vulkan -no-snapshot -noaudio -no-boot-anim -camera-back none
           script: bash tools/ci/tour.sh narrow
 
       - name: Capture scaled English and Arabic alerts
@@ -64,7 +64,7 @@ jobs:
           avd-name: scaled
           pre-emulator-launch-script: bash tools/ci/phone-size.sh scaled 1760
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader -feature -Vulkan -no-snapshot -noaudio -no-boot-anim -camera-back none
+          emulator-options: -no-window -gpu off -feature -Vulkan -no-snapshot -noaudio -no-boot-anim -camera-back none
           script: bash tools/ci/tour.sh scaled
 
       - name: Capture inbox, settings and normal alerts
@@ -79,7 +79,7 @@ jobs:
           emulator-options: -no-window -gpu swiftshader -feature -Vulkan -no-snapshot -noaudio -no-boot-anim -camera-back none
           script: bash tools/ci/tour.sh standard
 
-      - name: Verify both screenshot sets
+      - name: Verify screenshots and UI state
         run: python3 tools/ci/verify_tour.py
 
       - name: Upload screenshots

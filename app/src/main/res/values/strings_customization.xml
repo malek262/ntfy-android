@@ -18,8 +18,8 @@
 
     <string name="settings_customization_auto_clear">Move to History on close</string>
     <string name="settings_customization_auto_clear_description">Closing the reader acknowledges the message. When off, tap Acknowledge to move it to History.</string>
-    <string name="settings_customization_quick_actions">Quick action buttons on cards</string>
-    <string name="settings_customization_quick_actions_description">Show Acknowledge and Snooze on channel cards. Open a message to copy or share it.</string>
+    <string name="settings_customization_quick_actions">Channel quick actions</string>
+    <string name="settings_customization_quick_actions_description">Acknowledge moves a message to History. Snooze alerts you again in 15 minutes.</string>
 
     <string name="settings_customization_card_density">Card density</string>
     <string name="settings_customization_density_comfortable">Comfortable</string>
@@ -46,9 +46,8 @@
 
     <!-- Alert behavior screen: Android permissions -->
     <string name="settings_behavior_section_permissions">Android permissions</string>
-    <string name="settings_behavior_permissions_ready">%1$d of 3 granted</string>
+    <string name="settings_behavior_permissions_ready">%1$d of 2 ready</string>
     <string name="settings_behavior_chip_overlay">Full-screen alerts</string>
-    <string name="settings_behavior_chip_dnd">Do Not Disturb · Optional</string>
     <string name="settings_behavior_chip_unrestricted">Background delivery</string>
     <string name="settings_behavior_chip_not_ready">!</string>
     <!-- Permission chip states: granted shows a check, missing shows a warning icon plus a "Grant" affordance -->
@@ -80,9 +79,8 @@
     <string name="settings_behavior_nav_urgent">Important</string>
     <string name="settings_behavior_nav_behavior">Behavior</string>
     <string name="settings_behavior_help_overlay">Allows urgent alerts on the lock screen.</string>
-    <string name="settings_behavior_help_dnd">Only needed to let P5 alerts through.</string>
     <string name="settings_behavior_help_battery">Reduces delays when your phone is idle.</string>
-    <string name="settings_behavior_dnd_blocked">Off. Tap to allow access in Android settings.</string>
+    <string name="settings_behavior_dnd_blocked">Optional for P5 alerts. Tap to grant access in Android settings.</string>
     <string name="settings_behavior_p5_off">Full screen off. Wake for %1$ds.</string>
     <string name="settings_behavior_p5_blocked">Full-screen access missing. Wake for %1$ds instead.</string>
     <string name="settings_behavior_duration_help">For P2–P5 when wake is enabled. Full-screen alerts stay open.</string>
