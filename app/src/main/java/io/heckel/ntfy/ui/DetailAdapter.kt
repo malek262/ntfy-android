@@ -118,31 +118,16 @@ internal object ChannelBadgeKit {
         }
     }
 
-    /** "white_check_mark" becomes "✅ White check mark"; unknown tags keep their readable form. */
-    fun humaniseTag(tag: String): String {
-        val trimmed = tag.trim().removeSurrounding(":")
-        val words = trimmed.replace('_', ' ').replace('-', ' ')
-            .split(' ')
-            .filter { it.isNotEmpty() }
-            .joinToString(" ")
-        val readable = words.replaceFirstChar { it.uppercase() }
-        val emoji = toEmoji(trimmed)
-        return if (emoji.isNullOrEmpty()) readable else "$emoji $readable"
-    }
-
-    /** The single tag chip component: 32dp tall, 8dp radius, 12sp Inter, humanised label. */
     fun tagChip(context: Context, tag: String, marginEndDp: Int): TextView {
         val pill = TextView(context)
-        pill.text = humaniseTag(tag)
-        pill.textSize = 12f
+        val emoji = toEmoji(tag.removeSurrounding(":"))
+        pill.text = emoji ?: tag
+        pill.textSize = if (emoji == null) 13f else 16f
         pill.gravity = Gravity.CENTER_VERTICAL
         pill.setTextColor(Design.textSecondary(context))
-        pill.setBackgroundResource(R.drawable.channel_bg_tag)
-        val horizontal = Design.dp(context, 8)
-        pill.setPadding(horizontal, 0, horizontal, 0)
         val params = LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT,
-            Design.dp(context, 32)
+            ViewGroup.LayoutParams.WRAP_CONTENT
         )
         params.marginEnd = Design.dp(context, marginEndDp)
         pill.layoutParams = params
@@ -171,6 +156,7 @@ class DetailAdapter(
 
     // Channel display name, used by MessagePreview to drop channel echoes from the previews
     var channelName: String = ""
+    var channelTopic: String = ""
 
     override fun getItemViewType(position: Int): Int = when (getItem(position)) {
         is DetailItem.DateSeparator -> VIEW_TYPE_SEPARATOR
@@ -230,7 +216,7 @@ class DetailAdapter(
             is DetailItem.DateSeparator -> (holder as SeparatorViewHolder).bind(item)
             is DetailItem.Footer -> (holder as FooterViewHolder).bind(item)
             is DetailItem.LoadMore -> (holder as LoadMoreViewHolder).bind(item)
-            is DetailItem.Card -> (holder as CardViewHolder).bind(item.notification, activeTab, channelName)
+            is DetailItem.Card -> (holder as CardViewHolder).bind(item.notification, activeTab, channelName, channelTopic)
         }
     }
 
@@ -305,14 +291,16 @@ class DetailAdapter(
         private val quickActionsView: View = itemView.findViewById(R.id.channel_card_quick_actions)
         private val acknowledgeView: TextView = itemView.findViewById(R.id.channel_card_acknowledge)
         private val copyView: ImageButton = itemView.findViewById(R.id.channel_card_copy)
-        private val snoozeView: ImageButton = itemView.findViewById(R.id.channel_card_snooze)
+        private val snoozeView: TextView = itemView.findViewById(R.id.channel_card_snooze)
 
-        fun bind(notification: Notification, activeTab: Boolean, channelName: String) {
+        private val historyStatus = itemView.findViewById<TextView>(R.id.channel_history_status)
+
+        fun bind(notification: Notification, activeTab: Boolean, channelName: String, channelTopic: String) {
             this.notification = notification
 
             val context = itemView.context
             val compact = repository.getCardDensity() == Repository.CARD_DENSITY_COMPACT
-            val urgent = notification.priority >= PRIORITY_MAX
+            val urgent = activeTab && notification.priority >= PRIORITY_MAX
 
             // Card chrome: 12dp radius; urgent rows get the surface-high + urgent tint treatment
             rootView.background = cardBackground(context, selected.contains(notification.id), urgent)
@@ -327,22 +315,30 @@ class DetailAdapter(
             accentView.layoutParams = accentView.layoutParams.apply {
                 width = Design.dp(context, 4)
             }
-            accentView.background = bar(Design.priorityColor(context, notification.priority))
+            accentView.background = bar(if (activeTab) Design.priorityColor(context, notification.priority) else Design.border(context))
+            historyStatus.isVisible = !activeTab
+            historyStatus.setText(if (notification.isAcknowledged) R.string.channel_acknowledged else R.string.channel_archived)
 
             // Previews never leak markdown markers and follow the same template on every card
             val decoded = decodeMessage(notification)
-            val rowTitle = MessagePreview.titleFor(notification.title, decoded, channelName)
+            val content = MessagePreview.present(notification.title, decoded, channelName, channelTopic, notification.priority)
+            val rowTitle = content.title?.let { MessagePreview.strip(it) }
             titleView.isVisible = rowTitle != null
             titleView.text = rowTitle.orEmpty()
 
-            timestampView.text = Design.formatTimestamp(context, notification.timestamp)
+            timestampView.text = Design.formatClock(context, notification.timestamp)
 
             // Every card carries the canonical priority badge, including low priorities
             // ("Default P3", "Low P2"): priority is the primary axis of the list.
             ChannelBadgeKit.bindPriorityBadge(priorityView, notification.priority)
 
             messageView.maxLines = if (compact) 2 else 3
-            messageView.text = MessagePreview.bodyFor(notification.title, decoded, channelName)
+            messageView.text = content.preview
+            messageView.isVisible = messageView.text.isNotBlank()
+            if (!activeTab) {
+                priorityView.background = null
+                priorityView.setTextColor(Design.textSecondary(context))
+            }
             updateReadFullVisibility()
             // The layout only exists after the first measure pass; ignore the callback if the
             // holder was rebound to another notification in the meantime
@@ -365,9 +361,11 @@ class DetailAdapter(
             // Quick actions: Active tab only, and only if enabled in the settings
             val showQuickActions = activeTab && repository.getCardQuickActions()
             quickActionsView.isVisible = showQuickActions
-            acknowledgeView.background = acknowledgePillBackground(context)
+            acknowledgeView.background = if (urgent) acknowledgePillBackground(context) else null
+            acknowledgeView.setTextColor(if (urgent) ContextCompat.getColor(context, R.color.exec_on_accent_strong)
+                else Design.accentBright(context))
             copyView.setBackgroundResource(R.drawable.channel_bg_button)
-            snoozeView.setBackgroundResource(R.drawable.channel_bg_button)
+            copyView.tooltipText = copyView.contentDescription
             if (showQuickActions) {
                 acknowledgeView.setOnClickListener {
                     lifecycleScope.launch(Dispatchers.IO) {
@@ -399,7 +397,7 @@ class DetailAdapter(
             // getEllipsisCount() indexes an array sized by the actual line count: only the last
             // laid-out line may be queried, anything else throws IndexOutOfBoundsException
             val lastLine = (layout?.lineCount ?: 0) - 1
-            readFullView.isVisible = layout != null && lastLine >= 0 && layout.getEllipsisCount(lastLine) > 0
+            readFullView.isVisible = messageView.isVisible && layout != null && lastLine >= 0 && layout.getEllipsisCount(lastLine) > 0
         }
 
         private fun renderPills(context: Context, notification: Notification) {

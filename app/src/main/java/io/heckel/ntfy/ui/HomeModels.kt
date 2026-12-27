@@ -10,26 +10,14 @@ import io.heckel.ntfy.R
 import io.heckel.ntfy.db.Notification
 
 /** One notification row of the inbox plus the display name of the channel it belongs to. */
-data class HomeFeedItem(val notification: Notification, val channelName: String)
-
-/** A day group of the inbox: the day label and its rows, newest first. */
-data class HomeGroup(val dayLabel: String, val items: List<HomeFeedItem>)
-
-/** Which notifications the inbox currently shows. */
-sealed class HomeFilter {
-    object All : HomeFilter()
-    object Important : HomeFilter()
-    data class Channel(val subscriptionId: Long) : HomeFilter()
-}
-
-/** One channel tab above the list. */
-data class HomeTab(
-    val filter: HomeFilter,
-    val label: String,
-    val count: Int,
-    val important: Boolean,
-    val selected: Boolean
+data class HomeFeedItem(
+    val notification: Notification,
+    val channelName: String,
+    val topic: String,
+    val accent: String?
 )
+
+data class HomeGroup(val dayLabel: String, val items: List<HomeFeedItem>, val followsPinned: Boolean)
 
 /**
  * Backgrounds of the Home screen. They are built in code so that the design tokens stay in one
@@ -108,17 +96,6 @@ object HomeShapes {
     fun priorityBadge(context: Context, priority: Int): GradientDrawable {
         val role = Design.priorityColor(context, priority)
         return rounded(context, 8, withAlpha(role, 0.12f), role)
-    }
-
-    /** Tonal destructive control (SOS): 12dp radius, `exec_error_tint` fill, with a ripple. */
-    fun tonalDangerBackground(context: Context): RippleDrawable {
-        val content = rounded(
-            context,
-            12,
-            ContextCompat.getColor(context, R.color.exec_error_tint)
-        )
-        val mask = rounded(context, 12, 0xFFFFFFFF.toInt())
-        return RippleDrawable(ColorStateList.valueOf(0x26FFFFFF), content, mask)
     }
 
     /** Secondary action button: `exec_surface_highest` fill with a 1dp `exec_border` stroke. */

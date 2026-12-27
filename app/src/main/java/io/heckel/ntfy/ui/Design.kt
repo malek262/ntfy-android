@@ -106,13 +106,21 @@ object Design {
 
     // "Today • 04:32 AM" / "Yesterday • 11:05 PM" / "Dec 15 • 09:14"
     fun formatExact(context: Context, timestampSeconds: Long, nowSeconds: Long = System.currentTimeMillis() / 1000): String {
+        val time = formatClock(context, timestampSeconds, exact = true)
+        return "${dayLabel(context, timestampSeconds, nowSeconds)} • $time"
+    }
+
+    // Time only ("04:32 AM"), used inside a day group whose header already names the day
+    fun formatClock(context: Context, timestampSeconds: Long, exact: Boolean = false): String {
+        if (!exact && Repository.getInstance(context).getTimeFormat() == Repository.TIME_FORMAT_RELATIVE) {
+            return relative(context, timestampSeconds, System.currentTimeMillis() / 1000)
+        }
         val use24h = when (Repository.getInstance(context).getTimeFormat()) {
             Repository.TIME_FORMAT_EXACT_12H -> false
             Repository.TIME_FORMAT_EXACT_24H -> true
             else -> TimeFormat.is24Hour(context)
         }
-        val time = TimeFormat.exactTime(timestampSeconds, use24h)
-        return "${dayLabel(context, timestampSeconds, nowSeconds)} • $time"
+        return TimeFormat.exactTime(timestampSeconds, use24h)
     }
 
     // Section header for date separators: "Today", "Yesterday", "Dec 17, 2026"

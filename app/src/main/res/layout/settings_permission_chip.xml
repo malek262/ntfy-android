@@ -1,11 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Permission card (H8): fixed 88dp height for all three cards, content vertically centred,
-     a fixed 24dp icon slot so every glyph renders at the same optical size, and "Grant" at the
-     trailing edge as a text button instead of a second line. The rounded surface + border are
-     applied in code. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
-    android:layout_height="88dp"
+    android:layout_height="wrap_content"
+    android:minHeight="48dp"
+    android:paddingVertical="8dp"
     android:clickable="true"
     android:focusable="true"
     android:gravity="center_vertical"
@@ -58,8 +56,7 @@
         android:layout_width="wrap_content"
         android:layout_height="48dp"
         android:minWidth="48dp"
-        android:clickable="true"
-        android:focusable="true"
+        android:importantForAccessibility="no"
         android:gravity="center"
         android:paddingStart="12dp"
         android:paddingEnd="12dp"

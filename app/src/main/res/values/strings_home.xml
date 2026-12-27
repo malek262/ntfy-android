@@ -4,8 +4,6 @@
     <!-- Header -->
     <string name="home_action_bar_title">ntfy</string>
     <string name="home_clear_all">Clear all</string>
-    <string name="home_sos">SOS</string>
-    <string name="home_sos_description">Urgent alert preview</string>
     <string name="home_bell_description">Notification settings</string>
     <string name="home_overflow_description">More options</string>
 
@@ -25,7 +23,7 @@
 
     <!-- Status pill -->
     <string name="home_status_description">Delivery status</string>
-    <string name="home_status_live">Live</string>
+    <string name="home_status_live">Connected</string>
     <string name="home_status_offline">Offline</string>
     <string name="home_status_connecting">Connecting</string>
     <string name="home_status_polling">Polling</string>
@@ -35,12 +33,23 @@
     <string name="home_search_clear_description">Clear search</string>
 
     <!-- Channel tabs -->
-    <string name="home_tab_all">All</string>
+    <string name="home_tab_all">Inbox</string>
+    <string name="home_all_channels">All channels</string>
+    <string name="home_channel_search">Find a channel</string>
+    <string name="home_scope_count">%1$s · %2$d</string>
+    <string name="home_scope_important">Important · %1$d\nHigh and urgent</string>
+    <string name="home_unread">Unread</string>
+    <string name="home_empty_important_title">No important messages</string>
+    <string name="home_empty_important_subtitle">High and urgent messages appear here.</string>
+    <plurals name="home_group_other_count">
+        <item quantity="one">%1$d other message</item>
+        <item quantity="other">%1$d other messages</item>
+    </plurals>
     <string name="home_tab_important">Important</string>
 
     <!-- Pinned urgent card -->
     <string name="home_pinned_acknowledge">Acknowledge</string>
-    <string name="home_pinned_takeover">Takeover</string>
+    <string name="home_pinned_takeover">Full screen</string>
 
     <!-- Priority mark, used by the shared priority badge -->
 
@@ -59,7 +68,7 @@
     <string name="home_empty_channel_subtitle">New messages in this channel appear here.</string>
 
     <!-- End of list -->
-    <string name="home_footer_caught_up">Caught up</string>
+    <string name="home_footer_caught_up">End of results</string>
 
     <!-- Bottom navigation -->
     <string name="home_nav_inbox">Inbox</string>
@@ -71,4 +80,5 @@
 
     <!-- Overflow menu -->
     <string name="home_menu_behavior">Customization &amp; behavior</string>
+    <string name="home_menu_test_alert">Test urgent alert</string>
 </resources>

@@ -106,7 +106,6 @@ class DetailActivity : AppCompatActivity(), NotificationFragment.NotificationSet
     private lateinit var channelTitleView: TextView
     private lateinit var tabActiveView: TextView
     private lateinit var tabHistoryView: TextView
-    private lateinit var customizeButton: TextView
     private lateinit var searchBox: View
     private lateinit var searchField: EditText
     private lateinit var searchClearButton: ImageButton
@@ -322,6 +321,7 @@ class DetailActivity : AppCompatActivity(), NotificationFragment.NotificationSet
 
         adapter = DetailAdapter(this, lifecycleScope, repository, onNotificationClick, onNotificationLongClick, onLoadOlder = { loadOlderHistory() })
         adapter.channelName = subscriptionDisplayName
+        adapter.channelTopic = subscriptionTopic
         mainList = findViewById(R.id.detail_notification_list)
         mainList.layoutManager = androidx.recyclerview.widget.LinearLayoutManager(this)
         mainList.adapter = adapter
@@ -440,14 +440,13 @@ class DetailActivity : AppCompatActivity(), NotificationFragment.NotificationSet
         channelTitleView = findViewById(R.id.detail_channel_title)
         tabActiveView = findViewById(R.id.detail_channel_tab_active)
         tabHistoryView = findViewById(R.id.detail_channel_tab_history)
-        customizeButton = findViewById(R.id.detail_channel_customize)
         searchBox = findViewById(R.id.detail_channel_search_box)
         searchField = findViewById(R.id.detail_channel_search)
         searchClearButton = findViewById(R.id.detail_channel_search_clear)
 
         channelTitleView.text = subscriptionDisplayName
 
-        // Segmented container: nested surface, 1dp border, fully rounded; the three segments are
+        // Segmented container: nested surface, 1dp border, fully rounded; the two segments are
         // 48dp tall, so every peer of the track is a real 48dp touch target
         switcherContainer.background = GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
@@ -457,13 +456,6 @@ class DetailActivity : AppCompatActivity(), NotificationFragment.NotificationSet
         }
         tabActiveView.setOnClickListener { showTab(history = false) }
         tabHistoryView.setOnClickListener { showTab(history = true) }
-
-        // "Customize" is the third segment of the same track, never a detached pill
-        customizeButton.background = null
-        customizeButton.setTextColor(Design.textSecondary(this))
-        customizeButton.setOnClickListener {
-            ChannelOptionsSheet.show(supportFragmentManager, subscriptionId)
-        }
 
         // History search field: same shape as the Home search (nested surface, 1dp border,
         // fully rounded), 48dp tall with a leading magnifier
@@ -491,6 +483,8 @@ class DetailActivity : AppCompatActivity(), NotificationFragment.NotificationSet
         adapter.activeTab = !history
 
         tabActiveView.background = segmentBackground(selected = !history)
+        tabHistoryView.isSelected = history
+        tabActiveView.isSelected = !history
         tabHistoryView.background = segmentBackground(selected = history)
         tabActiveView.setTextColor(if (history) Design.textSecondary(this) else Design.accentOnContainer(this))
         tabHistoryView.setTextColor(if (history) Design.accentOnContainer(this) else Design.textSecondary(this))
@@ -880,6 +874,10 @@ class DetailActivity : AppCompatActivity(), NotificationFragment.NotificationSet
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
         return when (item.itemId) {
+            R.id.detail_channel_customize -> {
+                ChannelOptionsSheet.show(supportFragmentManager, subscriptionId)
+                true
+            }
             R.id.detail_menu_test -> {
                 onTestClick()
                 true
@@ -1139,6 +1137,13 @@ class DetailActivity : AppCompatActivity(), NotificationFragment.NotificationSet
      * effects: the subscription is removed, the messenger topic is dropped for the app's own
      * server, and the activity closes instead of staying open on a deleted channel.
      */
+    override fun onChannelOptionsSaved(subscription: Subscription) {
+        subscriptionDisplayName = displayName(appBaseUrl, subscription)
+        adapter.channelName = subscriptionDisplayName
+        adapter.notifyDataSetChanged()
+        updateTitle(subscriptionDisplayName)
+    }
+
     override fun onChannelOptionsUnsubscribe(subscription: Subscription) {
         Log.d(TAG, "Unsubscribing from ${topicShortUrl(subscription.baseUrl, subscription.topic)} (channel options)")
         GlobalScope.launch(Dispatchers.IO) {

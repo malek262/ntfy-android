@@ -55,8 +55,9 @@
     <!-- Tappable channel chip: 48dp tall, 12dp radius, surface-high fill + trailing chevron. -->
     <LinearLayout
         android:id="@+id/reader_channel_chip"
-        android:layout_width="wrap_content"
-        android:layout_height="48dp"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:minHeight="48dp"
         android:layout_marginTop="4dp"
         android:background="@drawable/reader_bg_channel_chip"
         android:clickable="true"
@@ -72,11 +73,11 @@
 
         <TextView
             android:id="@+id/reader_channel_name"
-            android:layout_width="wrap_content"
+            android:layout_width="0dp"
+            android:layout_weight="1"
             android:layout_height="wrap_content"
-            android:ellipsize="end"
+            android:textDirection="firstStrong"
             android:fontFamily="@font/inter_medium"
-            android:maxLines="1"
             android:textColor="@color/exec_text_primary"
             android:textSize="14sp" />
 
@@ -127,6 +128,8 @@
 
     <TextView
         android:id="@+id/reader_title"
+        android:textAlignment="textStart"
+        android:textDirection="firstStrong"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_marginTop="14dp"
@@ -173,6 +176,8 @@
 
         <TextView
             android:id="@+id/reader_message"
+            android:textAlignment="textStart"
+            android:textDirection="firstStrong"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:lineSpacingExtra="4dp"
@@ -222,6 +227,19 @@
             app:cornerRadius="12dp" />
     </LinearLayout>
 
+    <TextView
+        android:id="@+id/reader_status"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:fontFamily="@font/inter_regular"
+        android:textColor="@color/exec_text_secondary"
+        android:textSize="13sp"
+        android:visibility="gone"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/reader_attachment" />
+
     <View
         android:id="@+id/reader_divider"
         android:layout_width="0dp"
@@ -230,7 +248,7 @@
         android:background="@color/exec_border"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/reader_attachment" />
+        app:layout_constraintTop_toBottomOf="@id/reader_status" />
 
     <LinearLayout
         android:id="@+id/reader_actions"
@@ -249,7 +267,8 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:backgroundTint="@color/exec_accent"
-            android:fontFamily="sans-serif-medium"
+            android:fontFamily="@font/inter_semibold"
+            android:paddingHorizontal="6dp"
             android:insetTop="0dp"
             android:insetBottom="0dp"
             android:minHeight="48dp"
@@ -272,6 +291,7 @@
             android:minHeight="48dp"
             android:minWidth="48dp"
             android:text="@string/exec_reader_copy"
+            android:paddingHorizontal="12dp"
             android:textAllCaps="false"
             android:textColor="@color/exec_text_primary"
             android:textSize="14sp"
@@ -291,6 +311,7 @@
             android:minHeight="48dp"
             android:minWidth="48dp"
             android:text="@string/exec_reader_share"
+            android:paddingHorizontal="12dp"
             android:textAllCaps="false"
             android:textColor="@color/exec_text_primary"
             android:textSize="14sp"

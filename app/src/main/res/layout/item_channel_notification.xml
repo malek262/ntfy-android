@@ -25,7 +25,14 @@
         android:layout_weight="1"
         android:orientation="vertical">
 
-        <!-- Row 1: priority label (Urgent/High only) at the start, timestamp at the end -->
+        <TextView
+            android:id="@+id/channel_history_status"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:fontFamily="@font/inter_semibold"
+            android:textColor="@color/exec_text_secondary"
+            android:textSize="13sp"
+            android:visibility="gone" />
         <LinearLayout
             android:id="@+id/channel_card_header"
             android:layout_width="match_parent"
@@ -36,7 +43,8 @@
             <TextView
                 android:id="@+id/channel_card_priority"
                 android:layout_width="wrap_content"
-                android:layout_height="28dp"
+                android:layout_height="wrap_content"
+                android:minHeight="28dp"
                 android:layout_marginEnd="8dp"
                 android:gravity="center_vertical"
                 android:maxLines="1"
@@ -65,7 +73,9 @@
             android:layout_marginTop="6dp"
             android:maxLines="2"
             android:ellipsize="end"
-            android:textSize="14.5sp"
+            android:textSize="16sp"
+            android:textAlignment="textStart"
+            android:textDirection="firstStrong"
             android:textFontWeight="600"
             android:fontFamily="@font/inter_semibold"
             android:textColor="@color/exec_text_primary"
@@ -79,7 +89,9 @@
             android:maxLines="3"
             android:ellipsize="end"
             android:lineSpacingExtra="2dp"
-            android:textSize="13.5sp"
+            android:textSize="14sp"
+            android:textAlignment="textStart"
+            android:textDirection="firstStrong"
             android:fontFamily="@font/inter_regular"
             android:textColor="@color/exec_text_secondary" />
 
@@ -164,8 +176,6 @@
             android:orientation="horizontal"
             android:visibility="gone" />
 
-        <!-- Canonical channel-card action set: Acknowledge (filled 48dp pill) + Copy / Snooze
-             as 48dp icon buttons, in a trailing row. -->
         <LinearLayout
             android:id="@+id/channel_card_quick_actions"
             android:layout_width="match_parent"
@@ -177,12 +187,12 @@
 
             <TextView
                 android:id="@+id/channel_card_acknowledge"
-                android:layout_width="wrap_content"
-                android:layout_height="48dp"
-                android:minWidth="48dp"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1.2"
+                android:minHeight="48dp"
                 android:gravity="center"
-                android:paddingStart="16dp"
-                android:paddingEnd="16dp"
+                android:paddingHorizontal="4dp"
                 android:text="@string/channel_card_acknowledge"
                 android:contentDescription="@string/exec_channel_card_acknowledge_description"
                 android:textSize="13sp"
@@ -206,17 +216,20 @@
                 android:clickable="true"
                 android:focusable="true" />
 
-            <ImageButton
+            <TextView
                 android:id="@+id/channel_card_snooze"
-                android:layout_width="48dp"
-                android:layout_height="48dp"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
                 android:layout_marginStart="8dp"
-                android:background="@drawable/channel_bg_button"
-                android:padding="12dp"
-                android:scaleType="fitCenter"
-                android:src="@drawable/channel_ic_snooze"
+                android:minHeight="48dp"
+                android:gravity="center"
+                android:background="?attr/selectableItemBackground"
+                android:text="@string/channel_card_snooze"
+                android:fontFamily="@font/inter_medium"
+                android:textColor="@color/exec_text_secondary"
+                android:textSize="13sp"
                 android:contentDescription="@string/exec_channel_card_snooze_description"
-                app:tint="@color/exec_text_primary"
                 android:clickable="true"
                 android:focusable="true" />
 

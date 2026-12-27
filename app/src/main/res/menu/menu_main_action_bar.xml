@@ -26,6 +26,9 @@
         android:title="@string/detail_menu_notifications_disabled_forever"
         app:showAsAction="ifRoom" />
     <item
+        android:id="@+id/main_menu_test_alert"
+        android:title="@string/home_menu_test_alert" />
+    <item
         android:id="@+id/main_menu_behavior"
         android:title="@string/home_menu_behavior" />
     <item

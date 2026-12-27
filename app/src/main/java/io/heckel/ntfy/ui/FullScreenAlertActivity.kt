@@ -3,20 +3,13 @@ package io.heckel.ntfy.ui
 import android.animation.Animator
 import android.animation.ObjectAnimator
 import android.app.KeyguardManager
-import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
-import android.content.res.ColorStateList
-import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Bundle
-import android.text.util.Linkify
-import android.view.Gravity
 import android.view.View
-import android.view.ViewGroup
 import android.view.WindowManager
 import android.view.animation.DecelerateInterpolator
-import android.widget.ImageView
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
@@ -30,8 +23,6 @@ import io.heckel.ntfy.R
 import io.heckel.ntfy.db.Notification
 import io.heckel.ntfy.db.Repository
 import io.heckel.ntfy.db.Subscription
-import io.heckel.ntfy.db.isMarkdown
-import io.heckel.ntfy.msg.AlertBehavior
 import io.heckel.ntfy.msg.ApiService
 import io.heckel.ntfy.msg.NotificationService
 import io.heckel.ntfy.util.Log
@@ -39,12 +30,9 @@ import io.heckel.ntfy.util.MarkwonFactory
 import io.heckel.ntfy.util.MessagePreview
 import io.heckel.ntfy.util.decodeMessage
 import io.heckel.ntfy.util.displayName
-import io.heckel.ntfy.util.splitTags
-import io.heckel.ntfy.util.toEmoji
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import me.saket.bettermovementmethod.BetterLinkMovementMethod
 
 /**
  * Full-screen alert takeover for urgent notifications. Opened by the full-screen intent of the
@@ -54,9 +42,8 @@ import me.saket.bettermovementmethod.BetterLinkMovementMethod
  */
 class FullScreenAlertActivity : AppCompatActivity() {
     private lateinit var repository: Repository
-    private lateinit var notificationManager: NotificationManager
     private var notification: Notification? = null
-    private var subscription: Subscription? = null
+    private var loadJob: kotlinx.coroutines.Job? = null
     private var previewMode = false
     private var acting = false // An action is in flight; ignore further actions
     private val animators = mutableListOf<Animator>()
@@ -64,17 +51,7 @@ class FullScreenAlertActivity : AppCompatActivity() {
     private lateinit var channelName: TextView
     private lateinit var titleView: TextView
     private lateinit var message: TextView
-    private lateinit var meta: TextView
     private lateinit var metaTime: TextView
-    private lateinit var tagsScroll: View
-    private lateinit var tags: ViewGroup
-    private lateinit var detailsToggle: TextView
-    private lateinit var statusCard: View
-    private lateinit var bypassIcon: ImageView
-    private lateinit var bypassText: TextView
-    private lateinit var soundIcon: ImageView
-    private lateinit var soundText: TextView
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
@@ -95,29 +72,17 @@ class FullScreenAlertActivity : AppCompatActivity() {
 
         setContentView(R.layout.activity_full_screen_alert)
         repository = Repository.getInstance(applicationContext)
-        notificationManager = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
 
         channelName = findViewById(R.id.alert_channel_name)
         titleView = findViewById(R.id.alert_title)
         message = findViewById(R.id.alert_message)
-        meta = findViewById(R.id.alert_meta)
         metaTime = findViewById(R.id.alert_meta_time)
-        tagsScroll = findViewById(R.id.alert_tags_scroll)
-        tags = findViewById(R.id.alert_tags)
-        detailsToggle = findViewById(R.id.alert_details_toggle)
-        statusCard = findViewById(R.id.alert_status_card)
-        bypassIcon = findViewById(R.id.alert_status_bypass_icon)
-        bypassText = findViewById(R.id.alert_status_bypass_text)
-        soundIcon = findViewById(R.id.alert_status_sound_icon)
-        soundText = findViewById(R.id.alert_status_sound_text)
-
         applyWindowInsets()
-        styleGlow()
+        sizeBell()
         startAnimations()
 
         findViewById<View>(R.id.alert_silence).setOnClickListener { silence() }
         findViewById<View>(R.id.alert_acknowledge).setOnClickListener { acknowledge() }
-        detailsToggle.setOnClickListener { toggleDetails() }
 
         load()
     }
@@ -132,7 +97,6 @@ class FullScreenAlertActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         applyImmersive()
-        updateStatusRows(subscription)
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -154,11 +118,11 @@ class FullScreenAlertActivity : AppCompatActivity() {
         controller.hide(WindowInsetsCompat.Type.systemBars())
     }
 
-    // The actions sit 48dp above the bottom inset, and nothing may hide under a camera cutout.
+    // Keep the action labels above transient system bars even in immersive mode.
     private fun applyWindowInsets() {
-        val scroll = findViewById<View>(R.id.alert_scroll)
+        val scroll = findViewById<View>(R.id.alert_root)
         ViewCompat.setOnApplyWindowInsetsListener(scroll) { view, insets ->
-            val bars = insets.getInsets(
+            val bars = insets.getInsetsIgnoringVisibility(
                 WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
             )
             view.updatePadding(left = bars.left, top = bars.top, right = bars.right, bottom = bars.bottom)
@@ -168,11 +132,17 @@ class FullScreenAlertActivity : AppCompatActivity() {
     }
 
     private fun load() {
+        loadJob?.cancel()
+        notification = null
+        findViewById<View>(R.id.alert_actions).visibility = View.INVISIBLE
+        findViewById<View>(R.id.alert_scroll).apply {
+            visibility = View.INVISIBLE
+            scrollTo(0, 0)
+        }
         if (intent.getBooleanExtra(EXTRA_TEST, false)) {
             previewMode = true
             val sample = previewNotification(intent.getBooleanExtra(EXTRA_TEST_ARABIC, false))
             notification = sample
-            subscription = null
             bind(sample, null)
             return
         }
@@ -183,7 +153,7 @@ class FullScreenAlertActivity : AppCompatActivity() {
             finish()
             return
         }
-        lifecycleScope.launch {
+        loadJob = lifecycleScope.launch {
             val loaded = withContext(Dispatchers.IO) {
                 val n = repository.getNotification(notificationId)
                 val s = n?.let { repository.getSubscription(it.subscriptionId) }
@@ -201,110 +171,30 @@ class FullScreenAlertActivity : AppCompatActivity() {
                 return@launch
             }
             notification = n
-            subscription = s
             bind(n, s)
         }
     }
 
     private fun bind(notification: Notification, subscription: Subscription?) {
-        val context = this
-        val priority = AlertBehavior.normalizePriority(notification.priority)
-
-        // One casing rule for channel names everywhere: lowercase.
-        val name = if (subscription == null) {
-            getString(R.string.alert_preview_channel)
-        } else {
-            displayName(getString(R.string.app_base_url), subscription)
-        }
-        channelName.text = name.lowercase()
-        titleView.text = notification.title
-        titleView.isVisible = notification.title.isNotEmpty()
-
-        val body = decodeMessage(notification)
-        if (notification.isMarkdown()) {
-            message.autoLinkMask = 0
-            MarkwonFactory.createForMessage(context).setMarkdown(message, body)
-        } else {
-            message.autoLinkMask = Linkify.WEB_URLS
-            message.text = body
-            message.movementMethod = BetterLinkMovementMethod.getInstance()
-        }
-
-        bindTags(notification)
-
-        // Two meta lines, both monospace: priority (plus the preview marker) and the timestamp.
-        meta.text = getString(
-            if (previewMode) R.string.alert_meta_preview_priority_format else R.string.alert_meta_priority_format,
-            priority
-        )
-        metaTime.text = Design.formatExact(context, notification.timestamp)
-
-        // The developer status summary never shows on a real alert, only in the preview.
-        detailsToggle.isVisible = previewMode
-        statusCard.isVisible = false
-        detailsToggle.setText(R.string.alert_details_show)
-
-        updateStatusRows(subscription)
-    }
-
-    // Tags as chips: known ntfy tags become emoji plus a humanised label, never a raw alias.
-    private fun bindTags(notification: Notification) {
-        val tagList = MessagePreview.visibleTags(splitTags(notification.tags)).take(MAX_TAGS)
-        tagsScroll.isVisible = tagList.isNotEmpty()
-        tags.removeAllViews()
-        val padding = Design.dp(this, TAG_PADDING_DP)
-        tagList.forEach { tag ->
-            val chip = TextView(this)
-            val emoji = toEmoji(tag)
-            val label = humaniseTag(tag)
-            chip.text = if (emoji.isNullOrEmpty()) label else "$emoji $label"
-            chip.setTextColor(Design.textSecondary(this))
-            chip.textSize = TAG_TEXT_SP
-            chip.gravity = Gravity.CENTER_VERTICAL
-            chip.setBackgroundResource(R.drawable.alert_tag_chip)
-            chip.setPadding(padding, 0, padding, 0)
-            val params = ViewGroup.MarginLayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                Design.dp(this, TAG_HEIGHT_DP)
-            )
-            params.marginEnd = Design.dp(this, TAG_GAP_DP)
-            tags.addView(chip, params)
-        }
-    }
-
-    // "white_check_mark" -> "White check mark"
-    private fun humaniseTag(tag: String): String {
-        val words = tag.replace('_', ' ').replace('-', ' ').trim().split(Regex("\\s+"))
-        if (words.isEmpty() || words.first().isEmpty()) return tag
-        val first = words.first().replaceFirstChar { it.uppercaseChar() }
-        val rest = words.drop(1).map { it.lowercase() }
-        return (listOf(first) + rest).joinToString(" ")
-    }
-
-    private fun toggleDetails() {
-        val expanded = !statusCard.isVisible
-        statusCard.isVisible = expanded
-        detailsToggle.setText(if (expanded) R.string.alert_details_hide else R.string.alert_details_show)
-    }
-
-    private fun updateStatusRows(subscription: Subscription?) {
-        val bypassAvailable = Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE ||
-                notificationManager.canUseFullScreenIntent()
-        if (bypassAvailable) {
-            bypassIcon.setImageResource(R.drawable.alert_ic_lock_open)
-            bypassIcon.imageTintList = ColorStateList.valueOf(Design.textSecondary(this))
-            bypassText.setText(R.string.alert_status_lockscreen_active)
-        } else {
-            bypassIcon.setImageResource(R.drawable.alert_ic_warning)
-            bypassIcon.imageTintList = ColorStateList.valueOf(Design.warning(this))
-            bypassText.setText(R.string.alert_status_lockscreen_unavailable)
-        }
-
-        val insistent = repository.getInsistentMaxPriorityEnabled() ||
-                subscription?.insistent == Repository.INSISTENT_MAX_PRIORITY_ENABLED
-        soundIcon.setImageResource(R.drawable.alert_ic_graphic_eq)
-        soundIcon.imageTintList = ColorStateList.valueOf(Design.textSecondary(this))
-        soundText.setText(if (insistent) R.string.alert_status_loop_sounding else R.string.alert_status_single_sound)
+        val name = subscription?.let { displayName(getString(R.string.app_base_url), it) }
+            ?: getString(R.string.alert_preview_channel)
+        val content = MessagePreview.present(notification.title, decodeMessage(notification), name,
+            subscription?.topic.orEmpty(), notification.priority)
+        val source = android.text.BidiFormatter.getInstance().unicodeWrap(name)
+        channelName.text = getString(if (previewMode) R.string.alert_test_source else R.string.alert_source, source)
+        titleView.text = content.title
+        titleView.isVisible = !content.title.isNullOrBlank()
+        titleView.textSize = if (content.title.orEmpty().length > 55) 26f else 30f
+        message.isVisible = content.details.isNotBlank()
+        // No links or other interactive spans on the lock screen.
+        message.text = MarkwonFactory.createForMessage(this).toMarkdown(content.details).toString()
+        metaTime.text = Design.formatExact(this, notification.timestamp)
+        findViewById<View>(R.id.alert_silence).contentDescription = getString(
+            if (previewMode) R.string.alert_action_silence else R.string.alert_silence_description)
+        findViewById<View>(R.id.alert_acknowledge).contentDescription = getString(
+            if (previewMode) R.string.alert_action_acknowledge else R.string.alert_ack_description)
+        findViewById<View>(R.id.alert_scroll).isVisible = true
+        findViewById<View>(R.id.alert_actions).isVisible = true
     }
 
     // Silence this alert: stop the sound and drop the system notification, the message stays untouched
@@ -375,31 +265,34 @@ class FullScreenAlertActivity : AppCompatActivity() {
         event = ApiService.EVENT_MESSAGE
     )
 
-    private fun styleGlow() {
-        val glow = findViewById<View>(R.id.alert_glow)
-        val base = Design.priorityUrgentContainer(this) and 0x00FFFFFF
-        val start = base or (GLOW_ALPHA shl 24)
-        glow.background = GradientDrawable(
-            GradientDrawable.Orientation.TL_BR,
-            intArrayOf(start, base)
-        ).apply {
-            gradientType = GradientDrawable.RADIAL_GRADIENT
-            gradientRadius = Design.dp(this@FullScreenAlertActivity, GLOW_RADIUS_DP).toFloat()
+    private fun sizeBell() {
+        val config = resources.configuration
+        val size = (config.screenHeightDp * 0.25f / config.fontScale.coerceAtLeast(1f)).toInt().coerceIn(76, 200)
+        val block = findViewById<android.widget.FrameLayout>(R.id.alert_bell_block)
+        block.layoutParams = block.layoutParams.apply {
+            width = Design.dp(this@FullScreenAlertActivity, size)
+            height = width
+        }
+        for (i in 0 until block.childCount) {
+            val child = block.getChildAt(i)
+            child.layoutParams = child.layoutParams.apply {
+                width = (width * size / 200f).toInt()
+                height = width
+            }
         }
     }
 
     private fun startAnimations() {
+        if (!android.animation.ValueAnimator.areAnimatorsEnabled()) return
+        animators += pulseRing(findViewById(R.id.alert_ring_inner), 1.08f, 1f, 0L)
         // The rings stay visible in a still frame: they breathe between their base alpha and a
         // lower one instead of fading out completely.
-        animators += pulseRing(findViewById(R.id.alert_ring_middle), RING_MIDDLE_SCALE, RING_MIDDLE_ALPHA, 0L)
+        animators += pulseRing(findViewById(R.id.alert_ring_middle), RING_MIDDLE_SCALE, RING_MIDDLE_ALPHA, 200L)
         animators += pulseRing(findViewById(R.id.alert_ring_outer), RING_OUTER_SCALE, RING_OUTER_ALPHA, RING_OUTER_DELAY_MS)
-        animators += ObjectAnimator.ofFloat(findViewById<View>(R.id.alert_bell), View.ROTATION, -BELL_SHAKE_DEGREES, BELL_SHAKE_DEGREES, 0f).apply {
-            duration = BELL_SHAKE_DURATION_MS
-            startDelay = BELL_SHAKE_PERIOD_MS - BELL_SHAKE_DURATION_MS
+        animators += ObjectAnimator.ofFloat(findViewById<View>(R.id.alert_bell), View.ROTATION, 0f, -BELL_SHAKE_DEGREES, BELL_SHAKE_DEGREES, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f).apply {
+            duration = BELL_SHAKE_PERIOD_MS
             repeatCount = ObjectAnimator.INFINITE
         }
-        animators += pulseHalo(findViewById(R.id.alert_silence_halo))
-        animators += pulseHalo(findViewById(R.id.alert_acknowledge_halo))
         animators.forEach { it.start() }
     }
 
@@ -420,20 +313,6 @@ class FullScreenAlertActivity : AppCompatActivity() {
         }
     }
 
-    private fun pulseHalo(view: View): List<Animator> {
-        view.alpha = HALO_ALPHA
-        return listOf(
-            ObjectAnimator.ofFloat(view, View.ALPHA, HALO_ALPHA, 0f),
-            ObjectAnimator.ofFloat(view, View.SCALE_X, 1f, HALO_SCALE),
-            ObjectAnimator.ofFloat(view, View.SCALE_Y, 1f, HALO_SCALE)
-        ).map {
-            it.duration = HALO_HALF_PERIOD_MS
-            it.repeatCount = ObjectAnimator.INFINITE
-            it.repeatMode = ObjectAnimator.REVERSE
-            it
-        }
-    }
-
     companion object {
         private const val TAG = "NtfyFullScreenAlert"
 
@@ -443,15 +322,6 @@ class FullScreenAlertActivity : AppCompatActivity() {
         const val EXTRA_TEST_ARABIC = "io.heckel.ntfy.EXTRA_TEST_ARABIC"
         private const val PREVIEW_NOTIFICATION_ID = "preview"
 
-        private const val MAX_TAGS = 6
-        private const val TAG_HEIGHT_DP = 32
-        private const val TAG_PADDING_DP = 10
-        private const val TAG_GAP_DP = 8
-        private const val TAG_TEXT_SP = 12f
-
-        private const val GLOW_ALPHA = 64 // ~25%
-        private const val GLOW_RADIUS_DP = 260
-
         private const val RING_PERIOD_MS = 1200L // One direction; reversed for a 2.4s cycle
         private const val RING_MIDDLE_SCALE = 1.12f
         private const val RING_MIDDLE_ALPHA = 0.62f
@@ -460,12 +330,8 @@ class FullScreenAlertActivity : AppCompatActivity() {
         private const val RING_OUTER_DELAY_MS = 400L
         private const val RING_LOW_ALPHA_FACTOR = 0.45f
 
-        private const val BELL_SHAKE_DEGREES = 12f
-        private const val BELL_SHAKE_DURATION_MS = 600L
+        private const val BELL_SHAKE_DEGREES = 7f
         private const val BELL_SHAKE_PERIOD_MS = 2400L
 
-        private const val HALO_ALPHA = 0.5f
-        private const val HALO_SCALE = 1.12f
-        private const val HALO_HALF_PERIOD_MS = 800L // One direction; reversed for a 1.6s cycle
     }
 }

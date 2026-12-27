@@ -57,11 +57,17 @@ start home
 $UI wait-id home_search_input || dump_logs home
 shot 01-home-all 3
 
-$UI tap-text "Important" || dump_logs home-important
+$UI tap-id home_nav_urgent || dump_logs home-important
 shot 02-home-important 2
 
-$UI tap-id-contains home_tab_label "demo-urgent" || dump_logs home-channel
+$UI tap-id home_nav_inbox || dump_logs home-inbox
+$UI tap-id home_channel_filter || dump_logs home-channel-filter
+shot 11-channel-picker 1
+$UI tap-text "demo-urgent-alerts-7f3k" || dump_logs home-channel
 shot 03-home-channel-tab 2
+$UI tap-id home_channel_filter || dump_logs home-other-filter
+$UI tap-contains "demo-notveryimportant" || dump_logs home-other
+shot 12-home-other 1
 
 echo "== Channel screen"
 start detail
@@ -71,33 +77,49 @@ shot 05-channel-active 3
 $UI tap-text "History" || dump_logs channel-history
 shot 06-channel-history 2
 
-$UI tap-text "Customize" || dump_logs channel-options
+$UI tap-id detail_channel_customize || dump_logs channel-options
 shot 07-channel-options 3
+$UI scroll 1100
+shot 13-channel-options-more 1
 adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
 sleep 1
 
 echo "== Message reader"
 start home
 $UI wait-id home_search_input || dump_logs home-reader
-$UI tap-id home_row_meta || adb shell input tap 540 900
+$UI tap-id home_row_content || dump_logs reader
 shot 04-message-reader 3
 adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
 sleep 1
 
 echo "== Behavior"
 start behavior
-$UI wait-text "ANDROID PERMISSIONS" || dump_logs behavior
+$UI wait-id settings_chip_label || dump_logs behavior
 shot 08-behavior 3
 $UI scroll 900 || true
 shot 09-behavior-priority-rules 2
 
 echo "== Urgent full-screen alert"
-start alert
-$UI tap-text "GOT IT" || true
+start home
+$UI tap-id home_pinned_takeover || dump_logs open-alert
 shot 10-fullscreen-alert 3
+$UI tap-id alert_silence || dump_logs silence
+shot 14-after-silence 1
+$UI tap-id home_pinned_takeover || dump_logs reopen-alert
+$UI tap-id alert_acknowledge || dump_logs acknowledge
+shot 15-after-ack 2
+start alert
+shot 16-alert-preview 2
+adb shell wm size 880x1760
+adb shell settings put system font_scale 2.0
+start alert
+shot 17-alert-large-type 2
+adb shell settings put system font_scale 1.0
+adb shell wm size reset
 
 adb logcat -d -t 1500 >"$LOGS/logcat-final.txt" 2>&1 || true
 adb logcat -d -b crash >"$LOGS/crash-final.txt" 2>&1 || true
 
 echo "== Done"
 ls -la "$OUT"
+python3 tools/ci/verify_tour.py

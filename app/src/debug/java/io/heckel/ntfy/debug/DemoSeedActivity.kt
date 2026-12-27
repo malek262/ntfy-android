@@ -75,7 +75,7 @@ class DemoSeedActivity : Activity() {
     private fun subscriptions(): List<Subscription> = listOf(
         subscription(ID_URGENT, TOPIC_URGENT, null),
         subscription(ID_LONG, TOPIC_LONG, null),
-        subscription(ID_NORMAL, TOPIC_NORMAL, null)
+        subscription(ID_NORMAL, TOPIC_NORMAL, "Build reports")
     )
 
     private fun subscription(id: Long, topic: String, displayName: String?) = Subscription(
@@ -93,7 +93,11 @@ class DemoSeedActivity : Activity() {
         upConnectorToken = null,
         displayName = displayName,
         dedicatedChannels = false,
-        accentColor = null,
+        accentColor = when (id) {
+            ID_NORMAL -> "#7FA087"
+            ID_LONG -> "#D9A066"
+            else -> null
+        },
         autoClearOverride = -1,
         alertModeOverride = -1
     )
@@ -120,6 +124,7 @@ class DemoSeedActivity : Activity() {
                 message = """
                     **العنوان:** $TOPIC_URGENT
                     **الأولوية:** 5
+                    **الحالة:** فشل نشر التحديث على خادم الإنتاج
                     **المدة:** 7 د
                     **الفرع:** feat/frontend-improvement
                 """.trimIndent(),
@@ -135,6 +140,7 @@ class DemoSeedActivity : Activity() {
                     **العنوان:** $TOPIC_URGENT
                     **الأولوية:** 4
                     **الحالة:** إعادة تشغيل الخدمة بعد التحديث
+                    **الخدمة:** api-gateway
                 """.trimIndent(),
                 priority = 4,
                 tags = "white_check_mark"
@@ -147,6 +153,7 @@ class DemoSeedActivity : Activity() {
                 message = """
                     **العنوان:** $TOPIC_URGENT
                     **الأولوية:** 3
+                    **الحالة:** اكتمل النسخ الاحتياطي
                     **المدة:** 12 د
                 """.trimIndent(),
                 priority = 3,
@@ -175,6 +182,7 @@ class DemoSeedActivity : Activity() {
                 message = """
                     **العنوان:** $TOPIC_NORMAL
                     **الأولوية:** 3
+                    **Status:** Build completed
                     **المدة:** 4 د
                 """.trimIndent(),
                 priority = 3,

@@ -16,7 +16,7 @@
     <!-- Text -->
     <color name="exec_text_primary">#E2E3E0</color>
     <color name="exec_text_secondary">#C0C9C1</color>
-    <color name="exec_text_metadata">#8A938C</color>
+    <color name="exec_text_metadata">#A3ADA8</color>
     <color name="exec_text_on_accent">#00422B</color>
 
     <!-- Accent (emerald) -->
@@ -27,15 +27,16 @@
     <color name="exec_accent_dim">#003828</color>
 
     <!-- Semantic priority accents -->
-    <color name="exec_priority_urgent">#DC2626</color>
+    <color name="exec_priority_urgent">#FF8585</color>
     <color name="exec_priority_urgent_container">#93000A</color>
     <color name="exec_priority_urgent_on">#FFDAD6</color>
     <color name="exec_priority_urgent_border">#FFB4AB</color>
     <color name="exec_priority_high">#FFB871</color>
     <color name="exec_priority_high_container">#6A3C00</color>
-    <color name="exec_priority_default">#4EDEA3</color>
-    <color name="exec_priority_low">#8A938C</color>
-    <color name="exec_priority_min">#5B5F5D</color>
+    <!-- P3 is neutral slate: emerald is reserved for actions and selection -->
+    <color name="exec_priority_default">#A3ADA8</color>
+    <color name="exec_priority_low">#A5A9A6</color>
+    <color name="exec_priority_min">#9FA6A0</color>
 
     <!-- Semantic state colors -->
     <color name="exec_danger">#FFB4AB</color>
@@ -56,6 +57,9 @@
     <color name="exec_scrim">#B3000000</color>
     <color name="exec_scrim_sheet">#99000000</color>
     <color name="exec_pill_background">#1E201F</color>
+
+    <!-- Unread marker: warm off-white, never the accent -->
+    <color name="exec_unread">#E6EBE8</color>
 
     <!-- Review round 1: contrast-safe pairs and tints -->
     <!-- Text on a filled exec_accent button: 6.7:1 against #10B981 -->

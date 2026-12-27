@@ -2,6 +2,11 @@
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
     <item
+        android:id="@+id/detail_channel_customize"
+        android:icon="@drawable/home_ic_tune"
+        android:title="@string/channel_customize_description"
+        app:showAsAction="always" />
+    <item
         android:id="@+id/detail_menu_connection_error"
         android:icon="@drawable/ic_warning_white_24dp"
         android:title="@string/main_menu_connection_error"

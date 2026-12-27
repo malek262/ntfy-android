@@ -35,19 +35,17 @@
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintEnd_toEndOf="parent">
 
-            <!-- Full channel name: 20sp, two lines with ellipsis, never cut without recourse -->
             <TextView
                 android:id="@+id/detail_channel_title"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="8dp"
-                android:maxLines="2"
-                android:ellipsize="end"
+                android:textDirection="firstStrong"
                 android:textSize="20sp"
                 android:fontFamily="@font/space_grotesk_medium"
                 android:textColor="@color/exec_text_primary" />
 
-            <!-- One track, three peers: Active / History / Customize -->
+            <!-- Active and History are the two message lists -->
             <LinearLayout
                 android:id="@+id/detail_channel_switcher"
                 android:layout_width="match_parent"
@@ -80,21 +78,6 @@
                     android:clickable="true"
                     android:focusable="true"
                     android:text="@string/channel_tab_history" />
-
-                <TextView
-                    android:id="@+id/detail_channel_customize"
-                    android:layout_width="0dp"
-                    android:layout_height="match_parent"
-                    android:layout_weight="1"
-                    android:gravity="center"
-                    android:maxLines="1"
-                    android:ellipsize="end"
-                    android:text="@string/channel_customize"
-                    android:textSize="13sp"
-                    android:fontFamily="@font/jetbrains_mono_medium"
-                    android:clickable="true"
-                    android:focusable="true"
-                    android:contentDescription="@string/channel_customize_description" />
 
             </LinearLayout>
 

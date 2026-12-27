@@ -50,6 +50,8 @@ class BehaviorSettingsActivity : AppCompatActivity() {
     private lateinit var content: LinearLayout
     private val inflater: LayoutInflater by lazy { LayoutInflater.from(this) }
 
+    private var dndControl: SwitchRow? = null
+    private var fullScreenControl: PriorityHeader? = null
     private var permissionCountView: TextView? = null
     private val permissionChips = mutableListOf<PermissionChip>()
     private val durationSubtitleUpdaters = mutableListOf<(Int) -> Unit>()
@@ -106,8 +108,9 @@ class BehaviorSettingsActivity : AppCompatActivity() {
         powerManager = getSystemService(Context.POWER_SERVICE) as PowerManager
         content = findViewById(R.id.settings_content)
 
-        findViewById<View>(R.id.settings_nav_inbox).setOnClickListener { finish() }
-        findViewById<View>(R.id.settings_nav_urgent).setOnClickListener { finish() }
+        findViewById<View>(R.id.settings_nav_inbox).setOnClickListener { setResult(RESULT_INBOX); finish() }
+        findViewById<View>(R.id.settings_nav_urgent).setOnClickListener { setResult(RESULT_IMPORTANT); finish() }
+        findViewById<View>(R.id.settings_nav_behavior).isSelected = true
         applyBottomNavPadding()
 
         lifecycleScope.launch {
@@ -170,10 +173,12 @@ class BehaviorSettingsActivity : AppCompatActivity() {
         content.addView(buildGlobalOverrideCard(snapshot))
 
         addSectionHeader(R.string.settings_behavior_section_priority)
+        content.addView(buildDurationCard(snapshot))
         content.addView(buildP5Card(snapshot))
-        content.addView(buildP4Card(snapshot))
-        content.addView(buildP3Card(snapshot))
-        content.addView(buildP2Card(snapshot))
+        content.addView(buildWakeCard(PRIORITY_HIGH, R.string.settings_behavior_p4_title, snapshot.wakeP4))
+        content.addView(buildWakeCard(PRIORITY_DEFAULT, R.string.settings_behavior_p3_title, snapshot.wakeP3))
+        content.addView(buildWakeCard(PRIORITY_LOW, R.string.settings_behavior_p2_title, snapshot.wakeP2))
+        content.addView(helper(R.string.settings_behavior_p1_help))
 
         addSectionHeader(R.string.settings_customization_section_inbox)
         content.addView(buildInboxCard(snapshot))
@@ -191,8 +196,6 @@ class BehaviorSettingsActivity : AppCompatActivity() {
         permissionCountView = header.findViewById(R.id.settings_section_count)
         permissionCountView?.visibility = View.VISIBLE
 
-        // Three full-width cards of the same fixed height (88dp), stacked so "Grant" can sit at the
-        // trailing edge instead of pushing one card taller than its neighbours (H8).
         val chips = listOf(
             R.string.settings_behavior_chip_overlay to Permission.OVERLAY,
             R.string.settings_behavior_chip_dnd to Permission.DND,
@@ -202,14 +205,13 @@ class BehaviorSettingsActivity : AppCompatActivity() {
             val chip = inflater.inflate(R.layout.settings_permission_chip, content, false)
             chip.layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
-                dp(88)
+                LinearLayout.LayoutParams.WRAP_CONTENT
             ).apply {
                 bottomMargin = dp(8)
             }
             chip.findViewById<TextView>(R.id.settings_chip_label).setText(labelRes)
             val action = chip.findViewById<TextView>(R.id.settings_chip_action)
             chip.setOnClickListener { openPermissionSettings(permission) }
-            action.setOnClickListener { openPermissionSettings(permission) }
             content.addView(chip)
             permissionChips.add(
                 PermissionChip(
@@ -230,26 +232,39 @@ class BehaviorSettingsActivity : AppCompatActivity() {
         val battery = powerManager.isIgnoringBatteryOptimizations(packageName)
         val ready = BehaviorSettingsLogic.readyPermissionCount(overlay, dnd, battery)
 
-        permissionChips.forEach { chip ->
+        val headerIndex = content.indexOfChild(permissionCountView?.parent as View)
+        val ordered = permissionChips.sortedBy { chip ->
+            when (chip.permission) {
+                Permission.OVERLAY -> overlay
+                Permission.DND -> dnd
+                Permission.BATTERY -> battery
+            }
+        }
+        ordered.forEachIndexed { index, chip ->
+            if (content.indexOfChild(chip.view) != headerIndex + 1 + index) {
+                content.removeView(chip.view)
+                content.addView(chip.view, headerIndex + 1 + index)
+            }
             val isReady = when (chip.permission) {
                 Permission.OVERLAY -> overlay
                 Permission.DND -> dnd
                 Permission.BATTERY -> battery
             }
 
-            // Granted: accent check + accent border. Missing: warning icon + warning border + "Grant".
-            val stateColor = if (isReady) Design.accent(this) else Design.warning(this)
+            val stateColor = if (isReady) Design.textMetadata(this) else Design.warning(this)
             chip.icon.setImageResource(
                 if (isReady) R.drawable.settings_ic_check else R.drawable.settings_ic_warning
             )
-            chip.icon.setColorFilter(if (isReady) Design.accentBright(this) else stateColor)
+            chip.icon.setColorFilter(stateColor)
             chip.label.setTextColor(
                 if (isReady) Design.textPrimary(this) else Design.textSecondary(this)
             )
-            chip.state.setText(
-                if (isReady) R.string.settings_behavior_chip_granted else R.string.settings_behavior_chip_missing
-            )
-            chip.state.setTextColor(if (isReady) Design.textSecondary(this) else stateColor)
+            chip.state.setText(when (chip.permission) {
+                Permission.OVERLAY -> R.string.settings_behavior_help_overlay
+                Permission.DND -> R.string.settings_behavior_help_dnd
+                Permission.BATTERY -> R.string.settings_behavior_help_battery
+            })
+            chip.state.visibility = if (isReady) View.GONE else View.VISIBLE
             chip.action.visibility = if (isReady) View.GONE else View.VISIBLE
             chip.view.background = chipBackground(isReady)
             chip.view.contentDescription = getString(
@@ -262,7 +277,14 @@ class BehaviorSettingsActivity : AppCompatActivity() {
             )
         }
 
-        // "x of 3 granted": amber until the set is complete, emerald only at 3/3 (H9).
+        dndControl?.let { row ->
+            row.toggle.isEnabled = dnd
+            row.toggle.isChecked = dnd && repository.getDndOverrideEnabled()
+            row.subtitle.setText(if (dnd) R.string.settings_behavior_dnd_subtitle else R.string.settings_behavior_dnd_blocked)
+            row.view.setOnClickListener { if (dnd) row.toggle.toggle() else openPermissionSettings(Permission.DND) }
+        }
+        fullScreenControl?.let { it.subtitle.text = p5Subtitle(it.toggle.isChecked) }
+
         permissionCountView?.text = getString(R.string.settings_behavior_permissions_ready, ready)
         permissionCountView?.setTextColor(
             if (BehaviorSettingsLogic.isPermissionSetComplete(ready)) Design.accentBright(this)
@@ -276,7 +298,7 @@ class BehaviorSettingsActivity : AppCompatActivity() {
         setColor(Design.surfaceLow(this@BehaviorSettingsActivity))
         setStroke(
             dp(1),
-            if (granted) Design.accent(this@BehaviorSettingsActivity)
+            if (granted) Design.border(this@BehaviorSettingsActivity)
             else Design.warning(this@BehaviorSettingsActivity)
         )
     }
@@ -319,8 +341,9 @@ class BehaviorSettingsActivity : AppCompatActivity() {
             iconRes = R.drawable.settings_ic_do_not_disturb_off,
             titleRes = R.string.settings_behavior_dnd_title,
             subtitle = getString(R.string.settings_behavior_dnd_subtitle),
-            checked = snapshot.dndOverride
+            checked = snapshot.dndOverride && notificationManager.isNotificationPolicyAccessGranted()
         )
+        dndControl = dndRow
         bindToggle(dndRow) { checked -> onDndOverrideChanged(checked) }
         card.addView(dndRow.view)
 
@@ -347,13 +370,10 @@ class BehaviorSettingsActivity : AppCompatActivity() {
     )
 
     private fun onDndOverrideChanged(checked: Boolean) {
-        val granted = notificationManager.isNotificationPolicyAccessGranted()
+        if (!notificationManager.isNotificationPolicyAccessGranted()) return
         lifecycleScope.launch(Dispatchers.IO) {
             repository.setDndOverrideEnabled(checked)
             NotificationService(this@BehaviorSettingsActivity).applyDndOverride()
-        }
-        if (checked && !granted) {
-            openPermissionSettings(Permission.DND)
         }
     }
 
@@ -368,31 +388,48 @@ class BehaviorSettingsActivity : AppCompatActivity() {
             subtitle = getString(R.string.settings_behavior_p5_subtitle),
             checked = snapshot.fullScreenP5
         )
+        fullScreenControl = header
+        durationSubtitleUpdaters.add { header.subtitle.text = p5Subtitle(header.toggle.isChecked) }
         styleSwitch(header.toggle, header.outline) { isChecked ->
+            header.subtitle.text = p5Subtitle(isChecked)
             persist { repository.setFullScreenAlert(PRIORITY_MAX, isChecked) }
         }
         header.view.setOnClickListener { header.toggle.toggle() }
         card.addView(header.view)
 
+        card.addView(divider())
+        card.addView(buildPreviewRow())
+        return card
+    }
+
+    private fun p5Subtitle(enabled: Boolean): String = when {
+        enabled && canUseFullScreenIntent() -> getString(R.string.settings_behavior_p5_subtitle)
+        enabled -> getString(R.string.settings_behavior_p5_blocked, selectedWakeDuration)
+        repository.getWakeScreen(PRIORITY_MAX) -> getString(R.string.settings_behavior_p5_off, selectedWakeDuration)
+        else -> getString(R.string.settings_behavior_wake_off)
+    }
+
+    private fun helper(label: Int) = TextView(this).apply {
+        setText(label)
+        setTextColor(Design.textSecondary(this@BehaviorSettingsActivity))
+        textSize = 13f
+        setPadding(0, dp(6), 0, dp(6))
+    }
+
+    private fun buildDurationCard(snapshot: Snapshot): View {
+        val card = inflateCard()
         val options = Repository.WAKE_DURATION_OPTIONS_SECONDS
         card.addView(inflateSegmentedRow(
             parent = card,
             labelRes = R.string.settings_behavior_wake_duration_label,
             options = options.map { getString(R.string.settings_customization_duration_seconds, it) },
             selectedIndex = BehaviorSettingsLogic.wakeDurationSegmentIndex(snapshot.wakeDuration, options),
-            primaryLabel = false
+            primaryLabel = true
         ) { index -> onWakeDurationSelected(options[index]) })
-
-        card.addView(divider())
-        card.addView(buildPreviewRow())
-
+        card.addView(helper(R.string.settings_behavior_duration_help))
         return card
     }
 
-    /**
-     * The P5 preview is a secondary, labelled action inside the "Priority rules" card, never a
-     * primary-styled app-bar button, and it asks for confirmation before firing (H15, L12).
-     */
     private fun buildPreviewRow(): View {
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -446,77 +483,20 @@ class BehaviorSettingsActivity : AppCompatActivity() {
             .show()
     }
 
-    private fun buildP4Card(snapshot: Snapshot): View {
+    private fun buildWakeCard(priority: Int, label: Int, checked: Boolean): View {
         val card = inflateCard()
-        val header = inflatePriorityHeader(
-            parent = card,
-            priority = PRIORITY_HIGH,
-            titleRes = R.string.settings_behavior_p4_title,
-            subtitle = getString(R.string.settings_behavior_p4_subtitle, snapshot.wakeDuration),
-            checked = snapshot.wakeP4
-        )
-        styleSwitch(header.toggle, header.outline) { isChecked ->
-            persist { repository.setWakeScreen(PRIORITY_HIGH, isChecked) }
+        fun subtitle(wake: Boolean) = if (wake) getString(R.string.settings_behavior_wake_on, selectedWakeDuration)
+            else getString(R.string.settings_behavior_wake_off)
+        val header = inflatePriorityHeader(card, priority, label, subtitle(checked), checked)
+        styleSwitch(header.toggle, header.outline) { enabled ->
+            header.subtitle.text = subtitle(enabled)
+            persist { repository.setWakeScreen(priority, enabled) }
         }
         header.view.setOnClickListener { header.toggle.toggle() }
         card.addView(header.view)
-        durationSubtitleUpdaters.add { seconds ->
-            header.subtitle.text = getString(R.string.settings_behavior_p4_subtitle, seconds)
-        }
+        durationSubtitleUpdaters.add { header.subtitle.text = subtitle(header.toggle.isChecked) }
         return card
     }
-
-    private fun buildP3Card(snapshot: Snapshot): View {
-        val card = inflateCard()
-        val header = inflatePriorityHeader(
-            parent = card,
-            priority = PRIORITY_DEFAULT,
-            titleRes = R.string.settings_behavior_p3_title,
-            subtitle = p3Subtitle(snapshot.wakeP3, snapshot.wakeDuration),
-            checked = snapshot.wakeP3
-        )
-        styleSwitch(header.toggle, header.outline) { isChecked ->
-            header.subtitle.text = p3Subtitle(isChecked, currentWakeDuration())
-            persist { repository.setWakeScreen(PRIORITY_DEFAULT, isChecked) }
-        }
-        header.view.setOnClickListener { header.toggle.toggle() }
-        card.addView(header.view)
-        durationSubtitleUpdaters.add { seconds ->
-            header.subtitle.text = p3Subtitle(header.toggle.isChecked, seconds)
-        }
-        return card
-    }
-
-    private fun buildP2Card(snapshot: Snapshot): View {
-        val card = inflateCard()
-        val header = inflatePriorityHeader(
-            parent = card,
-            priority = PRIORITY_LOW,
-            titleRes = R.string.settings_behavior_p2_title,
-            subtitle = p2Subtitle(snapshot.wakeP2, snapshot.wakeDuration),
-            checked = snapshot.wakeP2
-        )
-        styleSwitch(header.toggle, header.outline) { isChecked ->
-            header.subtitle.text = p2Subtitle(isChecked, currentWakeDuration())
-            persist { repository.setWakeScreen(PRIORITY_LOW, isChecked) }
-        }
-        header.view.setOnClickListener { header.toggle.toggle() }
-        card.addView(header.view)
-        durationSubtitleUpdaters.add { seconds ->
-            header.subtitle.text = p2Subtitle(header.toggle.isChecked, seconds)
-        }
-        return card
-    }
-
-    private fun p3Subtitle(wake: Boolean, seconds: Int): String =
-        if (wake) getString(R.string.settings_behavior_p3_subtitle_on, seconds)
-        else getString(R.string.settings_behavior_p3_subtitle_off)
-
-    private fun p2Subtitle(wake: Boolean, seconds: Int): String =
-        if (wake) getString(R.string.settings_behavior_p3_subtitle_on, seconds)
-        else getString(R.string.settings_behavior_p2_subtitle_off)
-
-    private fun currentWakeDuration(): Int = selectedWakeDuration
 
     private fun onWakeDurationSelected(seconds: Int) {
         selectedWakeDuration = seconds
@@ -660,6 +640,7 @@ class BehaviorSettingsActivity : AppCompatActivity() {
             subtitleView.visibility = View.VISIBLE
         }
         val toggle = view.findViewById<MaterialSwitch>(R.id.settings_row_switch)
+        toggle.contentDescription = title.text
         toggle.isChecked = checked
         val outline = view.findViewById<View>(R.id.settings_row_switch_outline)
         return SwitchRow(view, title, subtitleView, toggle, outline)
@@ -719,6 +700,7 @@ class BehaviorSettingsActivity : AppCompatActivity() {
         val subtitleView = view.findViewById<TextView>(R.id.settings_row_subtitle)
         subtitleView.text = subtitle
         val toggle = view.findViewById<MaterialSwitch>(R.id.settings_row_switch)
+        toggle.contentDescription = title.text
         toggle.isChecked = checked
         val outline = view.findViewById<View>(R.id.settings_row_switch_outline)
         return PriorityHeader(view, badge, title, subtitleView, toggle, outline)
@@ -801,6 +783,7 @@ class BehaviorSettingsActivity : AppCompatActivity() {
 
     private fun applySelection(segments: LinearLayout, selectedIndex: Int) {
         for (i in 0 until segments.childCount) {
+            segments.getChildAt(i).isSelected = i == selectedIndex
             val segment = (segments.getChildAt(i) as ViewGroup).getChildAt(0) as TextView
             if (i == selectedIndex) {
                 segment.setTextColor(ContextCompat.getColor(this, R.color.exec_on_accent_strong))
@@ -836,6 +819,8 @@ class BehaviorSettingsActivity : AppCompatActivity() {
     private fun dp(value: Int): Int = Design.dp(this, value)
 
     companion object {
+        const val RESULT_INBOX = 1
+        const val RESULT_IMPORTANT = 2
         private const val TAG = "NtfyBehaviorSettings"
     }
 }

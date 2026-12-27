@@ -20,10 +20,14 @@ object MessagePreview {
     private val QUOTE = Regex("(?m)^\\s*>\\s*")
     private val WHITESPACE = Regex("\\s+")
 
-    /** A line shaped like `**Label:** value`; group 1 is the label, group 2 the value. */
-    private val LABEL_VALUE = Regex("^\\s*\\*\\*(.+?)\\*\\*\\s*[:：]?\\s*(.*)$")
+    private val FIELD = Regex("^\\*\\*([^*:：]+)(?::\\*\\*|：\\*\\*|\\*\\*[:：])\\s*(.+)$")
+    private val titleFields = setOf("title", "العنوان")
+    private val eventFields = setOf("status", "event", "الحالة", "الحدث")
+    private val priorityFields = setOf("priority", "الأولوية", "الاولوية")
 
-    private data class Preview(val title: String?, val body: String)
+    data class Presentation(val title: String?, val details: String) {
+        val preview: String get() = details.lineSequence().map { strip(it) }.filter { it.isNotBlank() }.joinToString("\n")
+    }
 
     /** Markdown markers removed, whitespace collapsed, ready for a one or two line preview. */
     fun strip(markdown: String): String = markdown
@@ -38,50 +42,37 @@ object MessagePreview {
         .replace(WHITESPACE, " ")
         .trim()
 
-    /**
-     * Row title: the message title, unless it only repeats the channel name. In that case the
-     * first meaningful body value is used. Returns null when there is nothing worth a title line.
-     */
-    fun titleFor(title: String, body: String, channelName: String): String? =
-        compute(title, body, channelName).title
-
-    /** Row preview: markers stripped, the title line and channel echoes removed. */
-    fun bodyFor(title: String, body: String, channelName: String): String =
-        compute(title, body, channelName).body
+    /** Only remove verified, redundant fields. Copy and share always use the original notification. */
+    fun present(title: String, body: String, channel: String, topic: String, priority: Int): Presentation {
+        fun isSource(value: String) = value.equals(channel, true) || value.equals(topic, true)
+        val headline = title.trim().takeUnless { it.isBlank() || isSource(it) }
+        val lines = body.lines()
+        val fields = lines.map { FIELD.matchEntire(it.trim())?.groupValues }
+        val structured = lines.indices.all { lines[it].isBlank() || fields[it] != null }
+        if (!structured) {
+            val first = lines.first().trim()
+            if (headline == null && first.length in MIN_TITLE_LENGTH..120 && first == strip(first) &&
+                !isSource(first) && !first.contains("://") && !first.startsWith("```") &&
+                !first.startsWith("~~~") && !lines.first().startsWith("    ") && fields.first() == null
+            ) return Presentation(first, lines.drop(1).joinToString("\n").trimStart('\n'))
+            return Presentation(headline, body)
+        }
+        fun label(i: Int) = fields[i]?.get(1)?.trim()?.lowercase().orEmpty()
+        fun value(i: Int) = fields[i]?.get(2)?.trim().orEmpty()
+        val keep = lines.indices.filterNot { i ->
+            lines[i].isBlank() || (label(i) in titleFields && (isSource(value(i)) || value(i) == headline)) ||
+                (label(i) in priorityFields && value(i) == priority.toString())
+        }
+        val promoted = if (headline != null) null else keep.firstOrNull { i ->
+            (label(i) in eventFields || label(i) in titleFields) && value(i) == strip(value(i))
+        }
+        val event = headline ?: promoted?.let { value(it) }
+        val details = keep.filter { it != promoted }.joinToString("\n") { lines[it] }
+        return Presentation(event, if (event == null && details.isBlank()) body else details)
+    }
 
     /** Tags shorter than two characters are noise (they read as a close button). */
     fun visibleTags(tags: List<String>): List<String> =
         tags.map { it.trim() }.filter { it.length >= MIN_TAG_LENGTH }
 
-    private fun compute(title: String, body: String, channelName: String): Preview {
-        val name = channelName.trim()
-        val ownTitle = title.trim()
-        val lines = body.lines().map { it.trim() }.filter { it.isNotEmpty() }
-        val withoutEchoes = lines.filterNot { isChannelEcho(it, name) }
-
-        if (ownTitle.isNotEmpty() && !ownTitle.equals(name, ignoreCase = true)) {
-            return Preview(strip(ownTitle), strip(withoutEchoes.joinToString(" ")))
-        }
-
-        val index = lines.indexOfFirst { !isChannelEcho(it, name) }
-        if (index >= 0) {
-            val candidate = valueOf(lines[index])
-            if (candidate.length >= MIN_TITLE_LENGTH && !candidate.equals(name, ignoreCase = true)) {
-                val rest = lines.filterIndexed { i, _ -> i != index }.filterNot { isChannelEcho(it, name) }
-                return Preview(candidate, strip(rest.joinToString(" ")))
-            }
-        }
-        return Preview(null, strip(withoutEchoes.joinToString(" ")))
-    }
-
-    private fun valueOf(line: String): String {
-        val match = LABEL_VALUE.matchEntire(line) ?: return strip(line)
-        val value = match.groupValues[2].trim()
-        return if (value.isEmpty()) strip(match.groupValues[1]) else strip(value)
-    }
-
-    private fun isChannelEcho(line: String, channelName: String): Boolean {
-        if (channelName.isEmpty()) return false
-        return valueOf(line).equals(channelName, ignoreCase = true)
-    }
 }

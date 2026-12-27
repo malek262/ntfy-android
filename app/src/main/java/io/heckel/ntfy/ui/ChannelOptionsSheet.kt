@@ -23,6 +23,8 @@ import android.widget.TextView
 import androidx.appcompat.widget.AppCompatRadioButton
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
+import androidx.core.widget.doAfterTextChanged
+import io.heckel.ntfy.util.displayName
 import androidx.core.view.WindowInsetsCompat
 import androidx.fragment.app.FragmentManager
 import androidx.lifecycle.lifecycleScope
@@ -40,9 +42,6 @@ import io.heckel.ntfy.db.AUTO_CLEAR_ON_OPEN
 import io.heckel.ntfy.db.AUTO_CLEAR_USE_GLOBAL
 import io.heckel.ntfy.db.Repository
 import io.heckel.ntfy.db.Subscription
-import io.heckel.ntfy.msg.AlertBehavior
-import io.heckel.ntfy.msg.AlertMode
-import io.heckel.ntfy.util.PRIORITY_DEFAULT
 import io.heckel.ntfy.util.copyToClipboard
 import io.heckel.ntfy.util.topicUrl
 import kotlinx.coroutines.Dispatchers
@@ -62,7 +61,6 @@ class ChannelOptionsSheet : BottomSheetDialogFragment() {
 
     // Resolved app defaults, so "Use app default" never asks the user to choose blind (M15).
     private var globalAutoClearOnOpen: Boolean = false
-    private var globalAlertMode: AlertMode = AlertMode.SILENT
 
     private lateinit var displayNameField: EditText
     private lateinit var swatches: LinearLayout
@@ -76,6 +74,7 @@ class ChannelOptionsSheet : BottomSheetDialogFragment() {
      */
     interface UnsubscribeHost {
         fun onChannelOptionsUnsubscribe(subscription: Subscription)
+        fun onChannelOptionsSaved(subscription: Subscription)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -119,7 +118,13 @@ class ChannelOptionsSheet : BottomSheetDialogFragment() {
         displayNameField.background = inputBackground(requireContext())
         view.findViewById<View>(R.id.channel_options_cancel).setOnClickListener { dismissAllowingStateLoss() }
         view.findViewById<View>(R.id.channel_options_save).setOnClickListener { save() }
-        view.findViewById<View>(R.id.channel_options_reset).setOnClickListener { resetToDefaults() }
+        view.findViewById<View>(R.id.channel_options_reset).setOnClickListener {
+            MaterialAlertDialogBuilder(requireContext())
+                .setTitle(R.string.channel_options_reset_title)
+                .setMessage(R.string.channel_options_reset_description)
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(R.string.channel_options_reset) { _, _ -> resetToDefaults() }.show()
+        }
         view.findViewById<View>(R.id.channel_options_unsubscribe).setOnClickListener { confirmUnsubscribe() }
         applyNavigationBarPadding(view)
         return view
@@ -135,6 +140,7 @@ class ChannelOptionsSheet : BottomSheetDialogFragment() {
             copyToClipboard(requireContext(), getString(R.string.channel_options_topic_copy_label), url)
         }
 
+        displayNameField.doAfterTextChanged { renderPreview() }
         displayNameField.setOnEditorActionListener { _, actionId, _ ->
             if (actionId == EditorInfo.IME_ACTION_DONE) {
                 displayNameField.clearFocus()
@@ -148,14 +154,7 @@ class ChannelOptionsSheet : BottomSheetDialogFragment() {
             val loaded = withContext(Dispatchers.IO) {
                 val subscription = repository.getSubscription(subscriptionId)
                 val autoClear = repository.getAutoClearOnOpen()
-                // The app default is resolved for the default priority, which is what the
-                // per-priority rules fall back to when no override is set.
-                val mode = AlertBehavior.resolve(
-                    ALERT_MODE_USE_GLOBAL,
-                    repository.getWakeScreen(PRIORITY_DEFAULT),
-                    repository.getFullScreenAlert(PRIORITY_DEFAULT)
-                )
-                Triple(subscription, autoClear, mode)
+                subscription to autoClear
             }
             val subscription = loaded.first
             if (subscription == null) {
@@ -163,7 +162,7 @@ class ChannelOptionsSheet : BottomSheetDialogFragment() {
                 return@launch
             }
             globalAutoClearOnOpen = loaded.second
-            globalAlertMode = loaded.third
+            view.findViewById<TextView>(R.id.channel_options_source).text = io.heckel.ntfy.util.subscriptionTopicShortUrl(subscription)
             draft = subscription
             render(subscription)
         }
@@ -212,7 +211,7 @@ class ChannelOptionsSheet : BottomSheetDialogFragment() {
     }
 
     private fun renderAlertModeOptions(selected: Int) {
-        val globalLabel = getString(R.string.channel_options_alert_mode_global, alertModeLabel(globalAlertMode))
+        val globalLabel = getString(R.string.channel_options_alert_mode_global)
         renderOptionGroup(
             container = alertModeOptions,
             options = listOf(
@@ -228,13 +227,15 @@ class ChannelOptionsSheet : BottomSheetDialogFragment() {
         }
     }
 
-    private fun alertModeLabel(mode: AlertMode): String = getString(
-        when (mode) {
-            AlertMode.FULL_SCREEN -> R.string.channel_options_alert_mode_full_screen
-            AlertMode.WAKE -> R.string.channel_options_alert_mode_always_wake
-            AlertMode.SILENT -> R.string.channel_options_alert_mode_silent
+    private fun renderPreview() {
+        val root = view ?: return
+        val sub = draft ?: return
+        val name = displayNameField.text.toString().trim().ifBlank {
+            displayName(getString(R.string.app_base_url), sub.copy(displayName = null))
         }
-    )
+        root.findViewById<TextView>(R.id.channel_options_preview).text = name
+        bindChannelMark(root.findViewById(R.id.channel_options_mark), name, sub.accentColor)
+    }
 
     private fun renderSwatches(subscription: Subscription) {
         swatches.removeAllViews()
@@ -248,22 +249,24 @@ class ChannelOptionsSheet : BottomSheetDialogFragment() {
             entries.add(Triple(accent.key, accent.label, accent.color))
         }
 
-        entries.forEach { (key, label, color) ->
+        renderPreview()
+        val columns = if (resources.configuration.screenWidthDp < 300) 3 else 5
+        entries.forEachIndexed { index, (key, label, color) ->
+            if (index % columns == 0) {
+                swatches.addView(LinearLayout(context).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    weightSum = columns.toFloat()
+                }, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+            }
             val isSelected = if (key == null) {
                 subscription.accentColor.isNullOrBlank()
             } else {
                 subscription.accentColor?.equals(hexOf(color), ignoreCase = true) == true
             }
 
-            // 48dp touch target, 12dp spacing; the row scrolls and the layout adds 16dp of content
-            // padding plus a 24dp trailing fade so the last swatch can scroll fully into view (H6).
             val cell = FrameLayout(context)
-            cell.layoutParams = LinearLayout.LayoutParams(
-                Design.dp(context, 48),
-                Design.dp(context, 48)
-            ).apply {
-                marginEnd = Design.dp(context, 12)
-            }
+            cell.layoutParams = LinearLayout.LayoutParams(0, Design.dp(context, 48), 1f)
+            cell.isSelected = isSelected
             cell.isClickable = true
             cell.isFocusable = true
             cell.background = selectableItemBackground(context)
@@ -309,7 +312,7 @@ class ChannelOptionsSheet : BottomSheetDialogFragment() {
 
                 val check = ImageView(context)
                 check.setImageResource(R.drawable.settings_ic_check)
-                check.setColorFilter(white)
+                check.setColorFilter(if (key == null) white else Design.background(context))
                 check.layoutParams = FrameLayout.LayoutParams(
                     Design.dp(context, 16),
                     Design.dp(context, 16),
@@ -323,7 +326,7 @@ class ChannelOptionsSheet : BottomSheetDialogFragment() {
                 update { it.copy(accentColor = hex) }
                 renderSwatches(draft ?: return@setOnClickListener)
             }
-            swatches.addView(cell)
+            (swatches.getChildAt(index / columns) as LinearLayout).addView(cell)
         }
     }
 
@@ -346,13 +349,12 @@ class ChannelOptionsSheet : BottomSheetDialogFragment() {
             row.gravity = Gravity.CENTER_VERTICAL
             row.minimumHeight = Design.dp(context, 48)
             row.setPadding(Design.dp(context, 4), 0, Design.dp(context, 4), 0)
-            row.isClickable = true
-            row.isFocusable = true
             row.background = selectableItemBackground(context)
 
             val radio = AppCompatRadioButton(context)
             radio.text = label
             radio.textSize = 14f
+            radio.minHeight = Design.dp(context, 48)
             radio.setTextColor(Design.textPrimary(context))
             // One drawable instance per button: a shared state list would render every row with
             // the state of whichever radio changed last.
@@ -366,10 +368,9 @@ class ChannelOptionsSheet : BottomSheetDialogFragment() {
                 radio,
                 LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
-                    Design.dp(context, 48)
+                    LinearLayout.LayoutParams.WRAP_CONTENT
                 )
             )
-            row.setOnClickListener { onSelect(value) }
             container.addView(row)
         }
     }
@@ -456,6 +457,7 @@ class ChannelOptionsSheet : BottomSheetDialogFragment() {
         displayNameField.clearFocus()
         lifecycleScope.launch {
             withContext(Dispatchers.IO) { repository.updateSubscription(updated) }
+            (activity as? UnsubscribeHost)?.onChannelOptionsSaved(updated)
             dismissAllowingStateLoss()
         }
     }

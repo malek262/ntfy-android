@@ -208,16 +208,19 @@ class MessageReaderSheet : BottomSheetDialogFragment() {
             dismiss()
         }
 
-        // A message without a title never falls back to the channel name: the first body line is
-        // promoted to the title slot instead (the channel chip already carries the channel).
-        val body = decodeMessage(notification)
-        val promoted = if (notification.title.isBlank()) {
-            MessagePreview.titleFor(notification.title, body, name)
-        } else {
-            notification.title
+        val content = MessagePreview.present(notification.title, decodeMessage(notification), name,
+            subscription?.topic.orEmpty(), notification.priority)
+        title.text = content.title
+        title.isVisible = !content.title.isNullOrBlank()
+        acknowledgeButton.isVisible = !notification.isArchived && !notification.isAcknowledged
+        view?.findViewById<TextView>(R.id.reader_status)?.apply {
+            isVisible = autoClearOnOpen || !acknowledgeButton.isVisible
+            setText(when {
+                notification.isAcknowledged -> R.string.channel_acknowledged
+                notification.isArchived -> R.string.channel_archived
+                else -> R.string.channel_reader_auto_hint
+            })
         }
-        title.text = promoted.orEmpty()
-        title.isVisible = !promoted.isNullOrBlank()
         timestamp.text = Design.formatExact(context, notification.timestamp)
 
         // Single-character tags read as a close button and are dropped
@@ -231,7 +234,8 @@ class MessageReaderSheet : BottomSheetDialogFragment() {
         // Always render through Markwon: the server does not reliably flag markdown, and raw
         // `**` markers must never be visible.
         message.autoLinkMask = 0
-        MarkwonFactory.createForMessage(context).setMarkdown(message, body)
+        messageScroll.isVisible = content.details.isNotBlank()
+        MarkwonFactory.createForMessage(context).setMarkdown(message, content.details)
 
         bindAttachment(notification)
         bindActions(notification)

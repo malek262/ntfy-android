@@ -46,7 +46,7 @@ class HomeFeedAdapter(
             val context = itemView.context
             day.text = group.dayLabel
             count.text = context.resources.getQuantityString(
-                R.plurals.home_group_count,
+                if (group.followsPinned) R.plurals.home_group_other_count else R.plurals.home_group_count,
                 group.items.size,
                 group.items.size
             )

@@ -428,9 +428,9 @@
                         android:paddingStart="16dp"
                         android:paddingEnd="16dp"
                         android:paddingTop="8dp"
-                        android:paddingBottom="96dp">
+                        android:paddingBottom="16dp">
 
-                    <!-- Header: logo tile, title, status pill, SOS, bell and overflow -->
+                    <!-- Header: delivery status is separate from the mute control -->
                     <LinearLayout
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
@@ -453,79 +453,54 @@
 
                         </FrameLayout>
 
-                        <TextView
-                                android:layout_width="wrap_content"
+                        <LinearLayout
+                                android:layout_width="0dp"
                                 android:layout_height="wrap_content"
                                 android:layout_marginStart="10dp"
-                                android:fontFamily="@font/space_grotesk_semibold"
-                                android:maxLines="1"
-                                android:text="@string/home_action_bar_title"
-                                android:textColor="@color/exec_text_primary"
-                                android:textSize="20sp" />
-
-                        <LinearLayout
-                                android:id="@+id/home_status_pill"
-                                android:layout_width="wrap_content"
-                                android:layout_height="48dp"
-                                android:layout_marginStart="10dp"
-                                android:background="?android:attr/selectableItemBackgroundBorderless"
-                                android:clickable="true"
-                                android:contentDescription="@string/home_bell_description"
-                                android:focusable="true"
-                                android:gravity="center_vertical"
-                                android:orientation="horizontal"
-                                android:paddingStart="12dp"
-                                android:paddingEnd="12dp">
-
-                            <View
-                                    android:id="@+id/home_status_dot"
-                                    android:layout_width="6dp"
-                                    android:layout_height="6dp"
-                                    android:layout_marginEnd="6dp" />
-
+                                android:layout_weight="1"
+                                android:orientation="vertical">
                             <TextView
-                                    android:id="@+id/home_status_label"
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
-                                    android:fontFamily="@font/jetbrains_mono_medium"
-                                    android:maxLines="1"
-                                    android:textColor="@color/exec_text_secondary"
-                                    android:textSize="11sp" />
-
-                            <!-- Notification status lives on the connection pill, not in a second bell -->
-                            <ImageView
-                                    android:id="@+id/home_status_bell"
-                                    android:layout_width="16dp"
-                                    android:layout_height="16dp"
-                                    android:layout_marginStart="8dp"
-                                    android:contentDescription="@null"
-                                    android:src="@drawable/ic_notifications_white_24dp"
-                                    app:tint="@color/exec_text_secondary" />
-
+                                    android:fontFamily="@font/space_grotesk_semibold"
+                                    android:text="@string/home_action_bar_title"
+                                    android:textColor="@color/exec_text_primary"
+                                    android:textSize="20sp" />
+                            <LinearLayout
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:gravity="center_vertical"
+                                    android:orientation="horizontal">
+                                <View
+                                        android:id="@+id/home_status_dot"
+                                        android:layout_width="6dp"
+                                        android:layout_height="6dp"
+                                        android:layout_marginEnd="6dp" />
+                                <TextView
+                                        android:id="@+id/home_status_label"
+                                        android:layout_width="wrap_content"
+                                        android:layout_height="wrap_content"
+                                        android:fontFamily="@font/inter_medium"
+                                        android:textColor="@color/exec_text_secondary"
+                                        android:textSize="12sp" />
+                            </LinearLayout>
                         </LinearLayout>
 
-                        <Space
-                                android:layout_width="0dp"
-                                android:layout_height="1dp"
-                                android:layout_weight="1" />
-
-                        <!-- SOS: labelled tonal control; the background is set in code -->
-                        <androidx.appcompat.widget.AppCompatTextView
-                                android:id="@+id/home_sos"
-                                android:layout_width="wrap_content"
+                        <ImageButton
+                                android:id="@+id/home_status_bell"
+                                android:layout_width="48dp"
                                 android:layout_height="48dp"
-                                android:layout_marginStart="4dp"
-                                android:clickable="true"
-                                android:contentDescription="@string/home_sos_description"
-                                android:focusable="true"
-                                android:fontFamily="@font/inter_semibold"
-                                android:gravity="center"
-                                android:minWidth="48dp"
-                                android:paddingStart="12dp"
-                                android:paddingEnd="12dp"
-                                android:text="@string/home_sos"
-                                android:textColor="@color/exec_danger"
-                                android:textSize="14sp" />
+                                android:background="?attr/selectableItemBackgroundBorderless"
+                                android:contentDescription="@string/home_bell_description"
+                                android:src="@drawable/ic_notifications_white_24dp" />
+                        <ImageButton
+                                android:id="@+id/home_subscribe"
+                                android:layout_width="48dp"
+                                android:layout_height="48dp"
+                                android:background="?attr/selectableItemBackgroundBorderless"
+                                android:contentDescription="@string/home_fab_subscribe"
+                                android:src="@drawable/home_ic_add"
+                                app:tint="@color/exec_accent_bright" />
 
                         <androidx.appcompat.widget.AppCompatImageButton
                                 android:id="@+id/home_overflow"
@@ -587,52 +562,36 @@
 
                     </FrameLayout>
 
-                    <!-- Channel tabs: "All" and "Important" are pinned, only the channels scroll -->
                     <LinearLayout
                             android:layout_width="match_parent"
-                            android:layout_height="48dp"
+                            android:layout_height="wrap_content"
                             android:layout_marginTop="8dp"
+                            android:gravity="center_vertical"
                             android:orientation="horizontal">
-
-                        <LinearLayout
-                                android:id="@+id/home_tabs_fixed"
+                        <TextView
+                                android:id="@+id/home_scope"
                                 android:layout_width="wrap_content"
-                                android:layout_height="match_parent"
-                                android:orientation="horizontal" />
-
-                        <FrameLayout
+                                android:layout_height="wrap_content"
+                                android:maxWidth="152dp"
+                                android:fontFamily="@font/inter_semibold"
+                                android:textColor="@color/exec_text_primary"
+                                android:textSize="15sp" />
+                        <TextView
+                                android:id="@+id/home_channel_filter"
                                 android:layout_width="0dp"
-                                android:layout_height="match_parent"
-                                android:layout_weight="1">
-
-                            <androidx.recyclerview.widget.RecyclerView
-                                    android:id="@+id/home_tabs_list"
-                                    android:layout_width="match_parent"
-                                    android:layout_height="match_parent"
-                                    android:clipToPadding="false"
-                                    android:nestedScrollingEnabled="false"
-                                    android:paddingEnd="24dp"
-                                    android:scrollbars="none" />
-
-                            <View
-                                    android:id="@+id/home_tabs_fade"
-                                    android:layout_width="24dp"
-                                    android:layout_height="match_parent"
-                                    android:layout_gravity="end"
-                                    android:background="@drawable/home_tabs_fade" />
-
-                            <ImageView
-                                    android:id="@+id/home_tabs_chevron"
-                                    android:layout_width="16dp"
-                                    android:layout_height="16dp"
-                                    android:layout_gravity="end|center_vertical"
-                                    android:layout_marginEnd="4dp"
-                                    android:contentDescription="@null"
-                                    android:src="@drawable/home_ic_chevron_right"
-                                    app:tint="@color/exec_text_metadata" />
-
-                        </FrameLayout>
-
+                                android:layout_height="wrap_content"
+                                android:layout_marginStart="12dp"
+                                android:layout_weight="1"
+                                android:minHeight="48dp"
+                                android:background="?attr/selectableItemBackground"
+                                android:drawableEnd="@drawable/ic_drop_down_gray_24dp"
+                                android:drawableTint="@color/exec_accent_bright"
+                                android:ellipsize="middle"
+                                android:fontFamily="@font/inter_medium"
+                                android:gravity="end|center_vertical"
+                                android:maxLines="1"
+                                android:textColor="@color/exec_accent_bright"
+                                android:textSize="14sp" />
                     </LinearLayout>
 
                     <!-- Pinned urgent notification -->
@@ -715,7 +674,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content" app:layout_constraintTop_toBottomOf="@id/main_banner_no_network"
                 app:layout_constraintEnd_toEndOf="parent"
-                app:layout_constraintBottom_toTopOf="@+id/fab" app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintBottom_toTopOf="@id/home_bottom_nav" app:layout_constraintStart_toStartOf="parent"
                 android:id="@+id/main_no_subscriptions" android:visibility="gone">
             <ImageView
                     android:layout_width="match_parent"
@@ -747,33 +706,17 @@
                     android:layout_marginEnd="50dp"
                     android:linksClickable="true"
                     android:autoLink="web"/>
+            <com.google.android.material.button.MaterialButton
+                    android:id="@+id/home_first_subscribe"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="center_horizontal"
+                    android:minHeight="48dp"
+                    android:layout_marginTop="16dp"
+                    android:text="@string/home_fab_subscribe"
+                    android:textColor="@color/exec_on_accent_strong"
+                    app:backgroundTint="@color/exec_accent" />
         </LinearLayout>
-
-        <com.google.android.material.button.MaterialButton
-                android:id="@+id/fab"
-                android:layout_width="wrap_content"
-                android:layout_height="56dp"
-                android:layout_marginEnd="16dp"
-                android:layout_marginBottom="96dp"
-                android:contentDescription="@string/home_fab_subscribe"
-                android:fontFamily="@font/inter_semibold"
-                android:insetTop="0dp"
-                android:insetBottom="0dp"
-                android:minWidth="0dp"
-                android:paddingStart="20dp"
-                android:paddingEnd="20dp"
-                android:text="@string/home_fab_subscribe"
-                android:textColor="@color/exec_on_accent_strong"
-                android:textSize="13sp"
-                android:elevation="6dp"
-                app:backgroundTint="@color/exec_accent"
-                app:cornerRadius="12dp"
-                app:icon="@drawable/home_ic_add"
-                app:iconGravity="textStart"
-                app:iconSize="22dp"
-                app:iconTint="@color/exec_on_accent_strong"
-                app:layout_constraintBottom_toBottomOf="parent"
-                app:layout_constraintEnd_toEndOf="parent" />
 
     </androidx.constraintlayout.widget.ConstraintLayout>
 
