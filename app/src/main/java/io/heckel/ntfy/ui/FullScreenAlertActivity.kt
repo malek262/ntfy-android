@@ -4,13 +4,12 @@ import android.animation.Animator
 import android.animation.ObjectAnimator
 import android.app.KeyguardManager
 import android.content.Intent
-import android.graphics.drawable.GradientDrawable
+import android.os.Build
+import android.os.Bundle
+import android.text.TextPaint
 import android.view.Gravity
 import android.widget.LinearLayout
 import android.widget.Toast
-import androidx.core.view.updateLayoutParams
-import android.os.Build
-import android.os.Bundle
 import android.view.View
 import android.view.WindowManager
 import android.view.animation.DecelerateInterpolator
@@ -22,6 +21,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.core.view.isVisible
 import androidx.core.view.updatePadding
+import androidx.core.view.updateLayoutParams
 import androidx.lifecycle.lifecycleScope
 import io.heckel.ntfy.R
 import io.heckel.ntfy.db.Notification
@@ -194,8 +194,8 @@ class FullScreenAlertActivity : AppCompatActivity() {
             notification.priority >= 5 -> R.string.alert_urgent_label
             else -> R.string.alert_general_label
         })
-        kind.background = HomeShapes.rounded(this, 20, if (previewMode) Design.warning(this) else getColor(R.color.exec_error_tint))
-        kind.setTextColor(if (previewMode) Design.background(this) else Design.priorityUrgentBorder(this))
+        kind.background = null
+        kind.setTextColor(if (previewMode) Design.textPrimary(this) else Design.priorityUrgentBorder(this))
         ViewCompat.setAccessibilityPaneTitle(findViewById(R.id.alert_root), kind.text)
         bindChannelMark(findViewById(R.id.alert_channel_mark), name, subscription?.accentColor)
         channelName.text = name
@@ -299,13 +299,10 @@ class FullScreenAlertActivity : AppCompatActivity() {
 
     private fun sizeBell() {
         val config = resources.configuration
-        val size = (config.screenHeightDp * 0.32f / config.fontScale.coerceAtLeast(1f)).toInt().coerceIn(70, 252)
-        findViewById<View>(R.id.alert_aura).background = GradientDrawable().apply {
-            gradientType = GradientDrawable.RADIAL_GRADIENT
-            gradientRadius = Design.dp(this@FullScreenAlertActivity, (size * 0.85f).toInt()).toFloat()
-            colors = intArrayOf(0xDCA62F20.toInt(), 0x6C902319, 0x00902319)
-        }
+        val available = (config.screenWidthDp - 48).coerceIn(80, 240)
+        val size = (config.screenHeightDp * 0.24f).toInt().coerceIn(92, 144).coerceAtMost(available)
         val block = findViewById<android.widget.FrameLayout>(R.id.alert_bell_block)
+        findViewById<View>(R.id.alert_aura).layoutParams.height = Design.dp(this, size + 12)
         block.layoutParams = block.layoutParams.apply {
             width = Design.dp(this@FullScreenAlertActivity, size)
             height = width
@@ -323,44 +320,58 @@ class FullScreenAlertActivity : AppCompatActivity() {
         val bar = findViewById<LinearLayout>(R.id.alert_actions)
         val config = resources.configuration
         val buttons = listOf(R.id.alert_silence, R.id.alert_acknowledge).map { findViewById<LinearLayout>(it) }
-        val width = Design.dp(this, config.screenWidthDp - 44) / 2
-        val stack = buttons.any { button ->
-            (1..2).any { i ->
-                val label = button.getChildAt(i) as TextView
-                label.paint.measureText(label.text.toString()) + Design.dp(this, 16) > width
-            }
+        val width = Design.dp(this, config.screenWidthDp - 56) / 2
+        val paint = TextPaint()
+        val stack = config.fontScale > 1.15f || config.screenHeightDp < 560 || buttons.any { button ->
+            val label = button.findViewById<TextView>(if (button.id == R.id.alert_silence)
+                R.id.alert_silence_label else R.id.alert_acknowledge_label)
+            paint.textSize = label.textSize
+            paint.typeface = label.typeface
+            paint.measureText(label.text.toString()) + Design.dp(this, 46) > width
         }
         if (stack) bar.orientation = LinearLayout.VERTICAL
-        if (stack || config.screenHeightDp < 480) bar.setPadding(Design.dp(this, 12), Design.dp(this, 6), Design.dp(this, 12), Design.dp(this, 8))
+        if (stack) bar.setPadding(Design.dp(this, 16), 0, Design.dp(this, 16), Design.dp(this, 8))
         buttons.forEachIndexed { i, button ->
-            button.background = HomeShapes.rounded(this, 18, if (i == 1) Design.accent(this) else Design.surfaceHigh(this))
-            button.foreground = HomeShapes.ripple(this, 18)
-            if (stack || config.screenHeightDp < 480) {
-                button.orientation = LinearLayout.HORIZONTAL
+            button.background = HomeShapes.rounded(this, 14, if (i == 1) Design.accent(this) else Design.surfaceHigh(this))
+            button.foreground = HomeShapes.ripple(this, 14)
+            if (stack) {
+                val label = button.findViewById<TextView>(if (i == 0) R.id.alert_silence_label else R.id.alert_acknowledge_label)
+                val hint = button.findViewById<TextView>(if (i == 0) R.id.alert_silence_hint else R.id.alert_acknowledge_hint)
+                hint.isVisible = config.fontScale < 1.65f && config.screenHeightDp >= 480
+                button.orientation = LinearLayout.VERTICAL
                 button.gravity = Gravity.CENTER
-                button.minimumHeight = Design.dp(this, 56)
-                button.setPadding(0, Design.dp(this, 6), 0, Design.dp(this, 6))
-                button.getChildAt(1).updateLayoutParams<LinearLayout.LayoutParams> {
+                button.minimumHeight = Design.dp(this, 64)
+                button.setPadding(Design.dp(this, 8), Design.dp(this, 8), Design.dp(this, 8), Design.dp(this, 8))
+                button.getChildAt(0).updateLayoutParams<LinearLayout.LayoutParams> {
+                    width = Design.dp(this@FullScreenAlertActivity, 20)
+                    height = Design.dp(this@FullScreenAlertActivity, 20)
+                }
+                label.updateLayoutParams<LinearLayout.LayoutParams> {
+                    width = LinearLayout.LayoutParams.MATCH_PARENT
+                    topMargin = Design.dp(this@FullScreenAlertActivity, 2)
+                    gravity = Gravity.CENTER
+                }
+                hint.updateLayoutParams<LinearLayout.LayoutParams> { gravity = Gravity.CENTER }
+                button.updateLayoutParams<LinearLayout.LayoutParams> {
+                    this.width = 0
+                    weight = 1f
+                    marginStart = if (i == 0) 0 else Design.dp(this@FullScreenAlertActivity, 8)
                     topMargin = 0
-                    marginStart = Design.dp(this@FullScreenAlertActivity, 10)
                 }
-                button.getChildAt(2).isVisible = false
-                if (stack) button.updateLayoutParams<LinearLayout.LayoutParams> {
-                    this.width = LinearLayout.LayoutParams.MATCH_PARENT
-                    weight = 0f
-                    marginStart = 0
-                    topMargin = i * Design.dp(this@FullScreenAlertActivity, 8)
-                }
+            } else {
+                button.orientation = LinearLayout.VERTICAL
+                button.gravity = Gravity.CENTER
+                button.minimumHeight = Design.dp(this, 92)
             }
         }
     }
 
     private fun startAnimations() {
         if (!android.animation.ValueAnimator.areAnimatorsEnabled()) return
-        animators += pulseRing(findViewById(R.id.alert_ring_inner), 1.08f, 1f, 0L)
+        animators += pulseRing(findViewById(R.id.alert_ring_inner), 1.08f, 0.8f, 0L)
         // The rings stay visible in a still frame: they breathe between their base alpha and a
         // lower one instead of fading out completely.
-        animators += pulseRing(findViewById(R.id.alert_ring_middle), RING_MIDDLE_SCALE, RING_MIDDLE_ALPHA, 200L)
+        animators += pulseRing(findViewById(R.id.alert_ring_middle), RING_MIDDLE_SCALE, RING_MIDDLE_ALPHA, 280L)
         animators += pulseRing(findViewById(R.id.alert_ring_outer), RING_OUTER_SCALE, RING_OUTER_ALPHA, RING_OUTER_DELAY_MS)
         animators += ObjectAnimator.ofFloat(findViewById<View>(R.id.alert_bell), View.ROTATION,
             0f, -BELL_SHAKE_DEGREES, BELL_SHAKE_DEGREES, 0f).apply {

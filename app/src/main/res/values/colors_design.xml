@@ -60,6 +60,7 @@
 
     <!-- Unread marker: warm off-white, never the accent -->
     <color name="exec_unread">#E6EBE8</color>
+    <color name="exec_priority_low_keyline">#676F69</color>
 
     <!-- Review round 1: contrast-safe pairs and tints -->
     <!-- Text on a filled exec_accent button: 6.7:1 against #10B981 -->
