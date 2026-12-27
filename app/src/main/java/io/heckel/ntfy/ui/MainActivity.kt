@@ -242,6 +242,10 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
         channelFilter = findViewById(R.id.home_channel_filter)
         scopeLabel = findViewById(R.id.home_scope)
         channelFilter.setOnClickListener { showChannelFilter() }
+        if (resources.configuration.fontScale > 1.2f || resources.configuration.screenWidthDp < 360) {
+            scopeLabel.maxWidth = Design.dp(this, 124)
+        }
+        findViewById<View>(R.id.home_open_channel).setOnClickListener { channelId?.let(::openChannelScreen) }
 
         // Pinned urgent card
         pinnedCard = findViewById(R.id.home_pinned_card)
@@ -929,10 +933,10 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
     private fun showChannelFilter() {
         val search = EditText(this).apply {
             setHint(R.string.home_channel_search)
-            isSingleLine = true
+            setSingleLine(true)
             minHeight = Design.dp(context, 48)
         }
-        val list = ListView(this).apply { choiceMode = ListView.CHOICE_MODE_SINGLE }
+        val list = ListView(this).apply { choiceMode = android.widget.AbsListView.CHOICE_MODE_SINGLE }
         val container = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             val padding = Design.dp(context, 16)
@@ -1013,6 +1017,7 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
             else getString(R.string.home_scope_count, getString(R.string.home_tab_all), filtered.size)
         channelFilter.text = channelId?.let { names[it] } ?: getString(R.string.home_all_channels)
         channelFilter.isSelected = channelId != null
+        findViewById<View>(R.id.home_open_channel).isVisible = channelId != null
 
         val pinned = filtered.firstOrNull { it.priority >= PRIORITY_MAX }
         pinnedNotification = pinned

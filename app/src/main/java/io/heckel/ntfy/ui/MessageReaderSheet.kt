@@ -8,7 +8,6 @@ import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
-import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -20,7 +19,6 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
 import androidx.core.view.updatePadding
-import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.fragment.app.FragmentManager
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.bottomsheet.BottomSheetBehavior
@@ -69,7 +67,6 @@ class MessageReaderSheet : BottomSheetDialogFragment() {
     private lateinit var timestamp: TextView
     private lateinit var tagsScroll: View
     private lateinit var tags: ViewGroup
-    private lateinit var messageScroll: View
     private lateinit var message: TextView
     private lateinit var attachmentRow: View
     private lateinit var attachmentName: TextView
@@ -96,7 +93,6 @@ class MessageReaderSheet : BottomSheetDialogFragment() {
         timestamp = view.findViewById(R.id.reader_timestamp)
         tagsScroll = view.findViewById(R.id.reader_tags_scroll)
         tags = view.findViewById(R.id.reader_tags)
-        messageScroll = view.findViewById(R.id.reader_message_scroll)
         message = view.findViewById(R.id.reader_message)
         attachmentRow = view.findViewById(R.id.reader_attachment)
         attachmentName = view.findViewById(R.id.reader_attachment_name)
@@ -108,6 +104,18 @@ class MessageReaderSheet : BottomSheetDialogFragment() {
         serverActions = view.findViewById(R.id.reader_server_actions)
 
         closeButton.setOnClickListener { dismiss() }
+        if (resources.configuration.fontScale > 1.25f || resources.configuration.screenWidthDp < 360) {
+            listOf(copyButton to R.drawable.ic_content_copy_white_24dp, shareButton to R.drawable.reader_ic_share).forEach { (button, icon) ->
+                button.contentDescription = button.text
+                button.tooltipText = button.text
+                button.text = null
+                button.setIconResource(icon)
+                button.iconTint = ColorStateList.valueOf(Design.textPrimary(requireContext()))
+                button.iconGravity = MaterialButton.ICON_GRAVITY_TEXT_START
+                button.iconPadding = 0
+                button.iconSize = Design.dp(requireContext(), 20)
+            }
+        }
 
         // The action row must not sit flush against the system navigation bar
         val basePadding = view.paddingBottom
@@ -128,7 +136,7 @@ class MessageReaderSheet : BottomSheetDialogFragment() {
         }
         val repository = this.repository // Resolve on the main thread, not from the IO dispatcher
         val appContext = requireContext().applicationContext
-        lifecycleScope.launch {
+        viewLifecycleOwner.lifecycleScope.launch {
             val loaded = withContext(Dispatchers.IO) {
                 val notification = repository.getNotification(id) ?: return@withContext null
                 val subscription = repository.getSubscription(notification.subscriptionId)
@@ -147,6 +155,7 @@ class MessageReaderSheet : BottomSheetDialogFragment() {
     override fun onStart() {
         super.onStart()
         val dialog = dialog as? BottomSheetDialog ?: return
+        dialog.behavior.maxHeight = (resources.displayMetrics.heightPixels * 0.9f).toInt()
         dialog.behavior.state = BottomSheetBehavior.STATE_EXPANDED
         dialog.behavior.skipCollapsed = true
 
@@ -234,34 +243,11 @@ class MessageReaderSheet : BottomSheetDialogFragment() {
         // Always render through Markwon: the server does not reliably flag markdown, and raw
         // `**` markers must never be visible.
         message.autoLinkMask = 0
-        messageScroll.isVisible = content.details.isNotBlank()
-        MarkwonFactory.createForMessage(context).setMarkdown(message, content.details)
+        message.isVisible = content.details.isNotBlank()
+        MarkwonFactory.createForMessage(context).setMarkdown(message, content.displayDetails)
 
         bindAttachment(notification)
         bindActions(notification)
-        capMessageHeight()
-    }
-
-    /**
-     * The sheet sizes to its content; only very long messages scroll, and the sheet never grows
-     * past 70% of the screen. The cap is applied to the body scroll view, so the action row stays
-     * reachable.
-     */
-    private fun capMessageHeight() {
-        val root = view ?: return
-        val context = context ?: return
-        val sheetCap = (resources.displayMetrics.heightPixels * MAX_SHEET_FRACTION).toInt()
-        // Only shrink: a short message must keep its natural height and must not gain a scrollbar
-        root.addOnLayoutChangeListener { _, _, top, _, bottom, _, _, _, _ ->
-            val chrome = (bottom - top) - messageScroll.height
-            val allowed = (sheetCap - chrome).coerceAtLeast(Design.dp(context, MIN_MESSAGE_HEIGHT_DP))
-            val params = messageScroll.layoutParams as? ConstraintLayout.LayoutParams
-                ?: return@addOnLayoutChangeListener
-            if (messageScroll.height > allowed && params.matchConstraintMaxHeight != allowed) {
-                params.matchConstraintMaxHeight = allowed
-                messageScroll.layoutParams = params
-            }
-        }
     }
 
     private fun bindAttachment(notification: Notification) {
@@ -387,8 +373,6 @@ class MessageReaderSheet : BottomSheetDialogFragment() {
         private const val ARG_NOTIFICATION_ID = "notificationId"
         private const val MAX_TAGS = 8
         private const val MAX_SERVER_ACTIONS = 3
-        private const val MAX_SHEET_FRACTION = 0.7f
-        private const val MIN_MESSAGE_HEIGHT_DP = 96
 
         fun show(fragmentManager: FragmentManager, notificationId: String) {
             if (fragmentManager.findFragmentByTag(TAG) != null) {

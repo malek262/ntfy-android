@@ -3,7 +3,6 @@ package io.heckel.ntfy.ui
 import android.animation.Animator
 import android.animation.ObjectAnimator
 import android.app.KeyguardManager
-import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
@@ -23,6 +22,7 @@ import io.heckel.ntfy.R
 import io.heckel.ntfy.db.Notification
 import io.heckel.ntfy.db.Repository
 import io.heckel.ntfy.db.Subscription
+import io.heckel.ntfy.db.isMarkdown
 import io.heckel.ntfy.msg.ApiService
 import io.heckel.ntfy.msg.NotificationService
 import io.heckel.ntfy.util.Log
@@ -52,6 +52,7 @@ class FullScreenAlertActivity : AppCompatActivity() {
     private lateinit var titleView: TextView
     private lateinit var message: TextView
     private lateinit var metaTime: TextView
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
@@ -187,7 +188,11 @@ class FullScreenAlertActivity : AppCompatActivity() {
         titleView.textSize = if (content.title.orEmpty().length > 55) 26f else 30f
         message.isVisible = content.details.isNotBlank()
         // No links or other interactive spans on the lock screen.
-        message.text = MarkwonFactory.createForMessage(this).toMarkdown(content.details).toString()
+        message.text = if (notification.isMarkdown() || content.details.startsWith("**")) {
+            MarkwonFactory.createForMessage(this).toMarkdown(content.displayDetails).toString()
+        } else {
+            content.displayDetails
+        }
         metaTime.text = Design.formatExact(this, notification.timestamp)
         findViewById<View>(R.id.alert_silence).contentDescription = getString(
             if (previewMode) R.string.alert_action_silence else R.string.alert_silence_description)
@@ -215,7 +220,7 @@ class FullScreenAlertActivity : AppCompatActivity() {
             } catch (e: Exception) {
                 Log.w(TAG, "Unable to silence the alert: ${e.message}")
             }
-            finish()
+            if (this@FullScreenAlertActivity.notification === notification) finish()
         }
     }
 
@@ -236,7 +241,7 @@ class FullScreenAlertActivity : AppCompatActivity() {
             } catch (e: Exception) {
                 Log.w(TAG, "Unable to acknowledge the alert: ${e.message}")
             }
-            finish()
+            if (this@FullScreenAlertActivity.notification === notification) finish()
         }
     }
 
@@ -289,7 +294,9 @@ class FullScreenAlertActivity : AppCompatActivity() {
         // lower one instead of fading out completely.
         animators += pulseRing(findViewById(R.id.alert_ring_middle), RING_MIDDLE_SCALE, RING_MIDDLE_ALPHA, 200L)
         animators += pulseRing(findViewById(R.id.alert_ring_outer), RING_OUTER_SCALE, RING_OUTER_ALPHA, RING_OUTER_DELAY_MS)
-        animators += ObjectAnimator.ofFloat(findViewById<View>(R.id.alert_bell), View.ROTATION, 0f, -BELL_SHAKE_DEGREES, BELL_SHAKE_DEGREES, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f).apply {
+        animators += ObjectAnimator.ofFloat(findViewById<View>(R.id.alert_bell), View.ROTATION,
+            0f, -BELL_SHAKE_DEGREES, BELL_SHAKE_DEGREES, 0f).apply {
+            interpolator = android.animation.TimeInterpolator { fraction -> (fraction * 4f).coerceAtMost(1f) }
             duration = BELL_SHAKE_PERIOD_MS
             repeatCount = ObjectAnimator.INFINITE
         }

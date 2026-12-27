@@ -18,9 +18,10 @@ import io.heckel.ntfy.util.decodeMessage
 internal fun bindChannelMark(view: TextView, name: String, accent: String?) {
     val context = view.context
     val color = Design.channelAccent(context, accent)
-    val words = name.split(Regex("[^\\p{L}\\p{N}]+" )).filter { it.isNotEmpty() }
-    val initials = words.take(2).joinToString("") { it.take(1) }.uppercase()
+    val words = name.split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotEmpty() }
+    val initials = words.take(2).joinToString("") { it.substring(0, Character.offsetByCodePoints(it, 0, 1)) }.uppercase()
     view.text = initials.ifBlank { "#" }
+    view.setAutoSizeTextTypeUniformWithConfiguration(9, 13, 1, android.util.TypedValue.COMPLEX_UNIT_DIP)
     view.background = HomeShapes.rounded(context, 10, ChannelBadgeKit.tintOver(Design.surface(context), color, 0.22f))
     view.setTextColor(ChannelBadgeKit.tintOver(color, Design.textPrimary(context), 0.55f))
 }
@@ -52,7 +53,7 @@ internal class HomeMessageViews(root: View) {
         title.textSize = if (pinned) 19f else 16f
         title.text = message.title?.let { MessagePreview.strip(it) }
         title.isVisible = !title.text.isNullOrBlank()
-        body.text = message.preview
+        body.text = message.displayPreview
         body.isVisible = body.text.isNotBlank()
         body.maxLines = if (pinned) 3 else 2
     }

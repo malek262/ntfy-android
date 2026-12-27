@@ -24,9 +24,21 @@ object MessagePreview {
     private val titleFields = setOf("title", "العنوان")
     private val eventFields = setOf("status", "event", "الحالة", "الحدث")
     private val priorityFields = setOf("priority", "الأولوية", "الاولوية")
+    private val technicalValue = Regex("[a-zA-Z0-9][a-zA-Z0-9_./:@+\\-]*")
 
     data class Presentation(val title: String?, val details: String) {
         val preview: String get() = details.lineSequence().map { strip(it) }.filter { it.isNotBlank() }.joinToString("\n")
+
+        // Isolate identifiers in Arabic metadata on screen only. Copy/share retain the sender's bytes.
+        val displayDetails: String get() = details.lines().joinToString("\n") { line ->
+            val match = FIELD.matchEntire(line) ?: return@joinToString line
+            val value = match.groupValues[2]
+            if (match.groupValues[1].any { it in '\u0600'..'\u06ff' } && technicalValue.matches(value)) {
+                line.dropLast(value.length) + "\u2066$value\u2069"
+            } else line
+        }
+        val displayPreview: String get() = displayDetails.lineSequence().map { strip(it) }
+            .filter { it.isNotBlank() }.joinToString("\n")
     }
 
     /** Markdown markers removed, whitespace collapsed, ready for a one or two line preview. */

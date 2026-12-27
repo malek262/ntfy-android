@@ -150,7 +150,7 @@ class ChannelOptionsSheet : BottomSheetDialogFragment() {
             }
         }
 
-        lifecycleScope.launch {
+        viewLifecycleOwner.lifecycleScope.launch {
             val loaded = withContext(Dispatchers.IO) {
                 val subscription = repository.getSubscription(subscriptionId)
                 val autoClear = repository.getAutoClearOnOpen()
@@ -270,11 +270,7 @@ class ChannelOptionsSheet : BottomSheetDialogFragment() {
             cell.isClickable = true
             cell.isFocusable = true
             cell.background = selectableItemBackground(context)
-            cell.contentDescription = if (isSelected) {
-                "$label, ${getString(R.string.channel_options_option_selected_description)}"
-            } else {
-                label
-            }
+            cell.contentDescription = label
 
             val dot = View(context)
             dot.layoutParams = FrameLayout.LayoutParams(

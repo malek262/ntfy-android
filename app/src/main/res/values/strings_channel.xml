@@ -64,6 +64,5 @@
     <string name="channel_options_reset_title">Reset this channel?</string>
     <string name="channel_acknowledged">Acknowledged</string>
     <string name="channel_archived">Archived</string>
-    <string name="channel_reader_auto">Closes to History automatically</string>
     <string name="channel_reader_auto_hint">Closing this message will acknowledge it and move it to History.</string>
 </resources>

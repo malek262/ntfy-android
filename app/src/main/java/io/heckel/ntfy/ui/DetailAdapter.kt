@@ -333,7 +333,7 @@ class DetailAdapter(
             ChannelBadgeKit.bindPriorityBadge(priorityView, notification.priority)
 
             messageView.maxLines = if (compact) 2 else 3
-            messageView.text = content.preview
+            messageView.text = content.displayPreview
             messageView.isVisible = messageView.text.isNotBlank()
             if (!activeTab) {
                 priorityView.background = null

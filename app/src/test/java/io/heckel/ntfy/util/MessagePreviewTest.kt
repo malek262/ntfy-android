@@ -9,6 +9,7 @@ class MessagePreviewTest {
         val message = MessagePreview.present("prod", body, "Production", "prod", 5)
         assertEquals("توقفت الخدمة", message.title)
         assertEquals("المدة: 7 د\nالفرع: feat/login", message.preview)
+        assertEquals("المدة: 7 د\nالفرع: \u2066feat/login\u2069", message.displayPreview)
         assertEquals("**المدة:** 7 د\n**الفرع:** feat/login", message.details)
     }
 

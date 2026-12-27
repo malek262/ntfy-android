@@ -232,24 +232,18 @@ class BehaviorSettingsActivity : AppCompatActivity() {
         val battery = powerManager.isIgnoringBatteryOptimizations(packageName)
         val ready = BehaviorSettingsLogic.readyPermissionCount(overlay, dnd, battery)
 
-        val headerIndex = content.indexOfChild(permissionCountView?.parent as View)
-        val ordered = permissionChips.sortedBy { chip ->
-            when (chip.permission) {
-                Permission.OVERLAY -> overlay
-                Permission.DND -> dnd
-                Permission.BATTERY -> battery
-            }
+        val headerIndex = content.indexOfChild(permissionCountView?.parent as? View ?: return)
+        fun granted(chip: PermissionChip) = when (chip.permission) {
+            Permission.OVERLAY -> overlay
+            Permission.DND -> dnd
+            Permission.BATTERY -> battery
         }
-        ordered.forEachIndexed { index, chip ->
+        permissionChips.sortedBy(::granted).forEachIndexed { index, chip ->
             if (content.indexOfChild(chip.view) != headerIndex + 1 + index) {
                 content.removeView(chip.view)
                 content.addView(chip.view, headerIndex + 1 + index)
             }
-            val isReady = when (chip.permission) {
-                Permission.OVERLAY -> overlay
-                Permission.DND -> dnd
-                Permission.BATTERY -> battery
-            }
+            val isReady = granted(chip)
 
             val stateColor = if (isReady) Design.textMetadata(this) else Design.warning(this)
             chip.icon.setImageResource(
@@ -431,8 +425,9 @@ class BehaviorSettingsActivity : AppCompatActivity() {
     }
 
     private fun buildPreviewRow(): View {
+        val stacked = resources.configuration.fontScale > 1.25f || resources.configuration.screenWidthDp < 360
         val row = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
+            orientation = if (stacked) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
@@ -445,7 +440,9 @@ class BehaviorSettingsActivity : AppCompatActivity() {
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
             typeface = ResourcesCompat.getFont(this@BehaviorSettingsActivity, R.font.inter_regular)
             setTextColor(Design.textSecondary(this@BehaviorSettingsActivity))
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            layoutParams = if (stacked) LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT
+            ) else LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         }
         row.addView(label)
 
@@ -462,10 +459,10 @@ class BehaviorSettingsActivity : AppCompatActivity() {
             isClickable = true
             isFocusable = true
             layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                dp(48)
+                if (stacked) LinearLayout.LayoutParams.MATCH_PARENT else LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
             ).apply {
-                marginStart = dp(12)
+                if (stacked) topMargin = dp(8) else marginStart = dp(12)
             }
             setOnClickListener { confirmPreview() }
         }
