@@ -22,7 +22,6 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
-import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.PopupMenu
 import android.widget.TextView
@@ -285,10 +284,21 @@ class DetailAdapter(
         private val serverActionsView: LinearLayout = itemView.findViewById(R.id.channel_card_server_actions)
         private val quickActionsView: View = itemView.findViewById(R.id.channel_card_quick_actions)
         private val acknowledgeView: TextView = itemView.findViewById(R.id.channel_card_acknowledge)
-        private val copyView: ImageButton = itemView.findViewById(R.id.channel_card_copy)
         private val snoozeView: TextView = itemView.findViewById(R.id.channel_card_snooze)
 
         private val historyStatus = itemView.findViewById<TextView>(R.id.channel_history_status)
+
+        init {
+            val config = itemView.resources.configuration
+            if (config.fontScale > 1.25f || config.screenWidthDp < 350) {
+                (quickActionsView as LinearLayout).orientation = LinearLayout.VERTICAL
+                listOf(acknowledgeView, snoozeView).forEachIndexed { index, action ->
+                    action.layoutParams = LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+                    ).apply { topMargin = Design.dp(itemView.context, 6 * index) }
+                }
+            }
+        }
 
         fun bind(notification: Notification, activeTab: Boolean, channelName: String, channelTopic: String) {
             this.notification = notification
@@ -361,8 +371,9 @@ class DetailAdapter(
                 else HomeShapes.rounded(context, 12, Design.accentContainer(context))
             acknowledgeView.setTextColor(if (urgent) ContextCompat.getColor(context, R.color.exec_on_accent_strong)
                 else Design.accentBright(context))
-            copyView.background = HomeShapes.ripple(context, 12)
-            copyView.tooltipText = copyView.contentDescription
+            snoozeView.background = HomeShapes.rounded(context, 12, Design.surfaceHigh(context))
+            snoozeView.foreground = HomeShapes.ripple(context, 12)
+            acknowledgeView.foreground = HomeShapes.ripple(context, 12)
             readFullView.setOnClickListener { onClick(notification) }
             if (showQuickActions) {
                 acknowledgeView.setOnClickListener {
@@ -372,9 +383,6 @@ class DetailAdapter(
                     Toast
                         .makeText(context, R.string.exec_acknowledged_toast, Toast.LENGTH_SHORT)
                         .show()
-                }
-                copyView.setOnClickListener {
-                    copyToClipboard(context, context.getString(R.string.channel_card_copy_label), decodeMessage(notification))
                 }
                 snoozeView.setOnClickListener {
                     lifecycleScope.launch(Dispatchers.IO) {

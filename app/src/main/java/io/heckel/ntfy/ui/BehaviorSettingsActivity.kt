@@ -111,7 +111,6 @@ class BehaviorSettingsActivity : AppCompatActivity() {
         findViewById<View>(R.id.settings_nav_inbox).setOnClickListener { setResult(RESULT_INBOX); finish() }
         findViewById<View>(R.id.settings_nav_urgent).setOnClickListener { setResult(RESULT_IMPORTANT); finish() }
         findViewById<View>(R.id.settings_nav_behavior).isSelected = true
-        applyBottomNavPadding()
 
         lifecycleScope.launch {
             val snapshot = withContext(Dispatchers.IO) { readSnapshot() }
@@ -124,18 +123,6 @@ class BehaviorSettingsActivity : AppCompatActivity() {
         window.statusBarColor = Design.background(this)
         window.navigationBarColor = Design.background(this)
         WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = false
-    }
-
-    // The scrolling content must clear the bottom navigation, and the scrim drawn above the nav
-    // fades whatever is still underneath it (C3, L13).
-    private fun applyBottomNavPadding() {
-        val nav = findViewById<View>(R.id.settings_bottom_nav)
-        nav.addOnLayoutChangeListener { view, _, top, _, bottom, _, _, _, _ ->
-            val padding = (bottom - top) + dp(24)
-            if (content.paddingBottom != padding) {
-                content.setPadding(content.paddingLeft, content.paddingTop, content.paddingRight, padding)
-            }
-        }
     }
 
     override fun onResume() {

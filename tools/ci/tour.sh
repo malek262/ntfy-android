@@ -155,6 +155,28 @@ shot 30-alert-large-arabic-end 1
 adb shell settings put system font_scale 1.0
 adb shell wm size reset
 
+echo "== Compact inbox and bottom boundaries"
+start behavior
+$UI reveal-text Compact || dump_logs density-options
+$UI tap-text Compact || dump_logs compact
+sleep 1
+start home
+shot 31-compact-inbox 2
+$UI reveal-id home_footer || dump_logs last-row
+shot 32-inbox-bottom 1
+adb shell wm size 880x1540
+start detail
+$UI tap-id detail_channel_customize || dump_logs narrow-options
+$UI reveal-id channel_options_unsubscribe || dump_logs narrow-unsubscribe
+shot 33-narrow-options 1
+adb shell settings put system font_scale 2.0
+start long-alert
+shot 34-long-mixed-alert 1
+$UI reveal-id alert_meta_time || dump_logs long-alert-end
+shot 35-long-mixed-end 1
+adb shell settings put system font_scale 1.0
+adb shell wm size reset
+
 adb logcat -d -t 1500 >"$LOGS/logcat-final.txt" 2>&1 || true
 adb logcat -d -b crash >"$LOGS/crash-final.txt" 2>&1 || true
 

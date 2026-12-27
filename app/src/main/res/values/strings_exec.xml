@@ -47,7 +47,7 @@
     <string name="exec_reader_tags_description">Tags</string>
 
     <!-- Review round 1: channel screen -->
-    <string name="exec_channel_end_of_day">That\'s everything for today</string>
+    <string name="exec_channel_end_of_day">End of results</string>
     <string name="exec_priority_level_format">%1$s P%2$d</string>
     <string name="exec_channel_search_description">Search history</string>
 

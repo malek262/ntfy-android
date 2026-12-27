@@ -30,6 +30,9 @@
 
     <!-- Channel options sheet -->
     <string name="channel_options_title">Channel options</string>
+    <string name="channel_options_identity">Identity</string>
+    <string name="channel_options_behavior">Notifications</string>
+    <string name="channel_options_subscription">Subscription</string>
     <string name="channel_options_display_name_label">Display name</string>
     <string name="channel_options_display_name_hint">e.g. Production alerts</string>
     <string name="channel_options_display_name_helper">Use a short name to recognize this channel in your inbox and alerts.</string>

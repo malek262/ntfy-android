@@ -19,7 +19,7 @@
     <string name="settings_customization_auto_clear">Move to History on close</string>
     <string name="settings_customization_auto_clear_description">Closing the reader acknowledges the message. When off, tap Acknowledge to move it to History.</string>
     <string name="settings_customization_quick_actions">Quick action buttons on cards</string>
-    <string name="settings_customization_quick_actions_description">Show Acknowledge, Copy and Snooze on channel cards. The pinned urgent card and the message reader keep their own actions.</string>
+    <string name="settings_customization_quick_actions_description">Show Acknowledge and Snooze on channel cards. Open a message to copy or share it.</string>
 
     <string name="settings_customization_card_density">Card density</string>
     <string name="settings_customization_density_comfortable">Comfortable</string>

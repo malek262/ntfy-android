@@ -16,6 +16,16 @@ def bounds(node):
     return tuple(map(int, re.findall(r'\d+', node.get('bounds'))))
 
 
+def element(index, name):
+    return next(n for n in screen(index)[2] if n.get('resource-id', '').endswith('/' + name))
+
+
+def complete_rows(index):
+    bottom = bounds(element(index, 'home_bottom_nav'))[1]
+    return sum(1 for n in screen(index)[2] if n.get('resource-id', '').endswith('/home_row_content')
+               and bounds(n)[3] < bottom)
+
+
 def check_actions(index):
     nodes = screen(index)[2]
     by_id = {node.get('resource-id', '').split('/')[-1]: node for node in nodes}
@@ -50,6 +60,9 @@ assert 'home_pinned_card' not in screen(15)[0]
 large = check_actions(17)
 assert large == check_actions(19)
 assert check_actions(29) == check_actions(30)
+assert check_actions(34) == check_actions(35)
+assert 'تعذّر نشر' in screen(34)[1] and 'demo-notveryimportant' in screen(34)[1]
+assert 'alert_meta_time' in screen(35)[0] and '12:45 UTC' in screen(35)[1]
 assert 'توقّف الخادم' in screen(28)[1] and 'توقّف الخادم' in screen(29)[1]
 assert 'alert_message' in screen(17)[0] and 'alert_message' in screen(29)[0]
 _, large_text, large_nodes = screen(17)
@@ -67,9 +80,19 @@ assert 'فشل نشر' in screen(24)[1] and 'provider.internal' in screen(24)[1]
 assert 'Deploy finished' in screen(25)[1] and 'فشل نشر' not in screen(25)[1]
 assert 'Restore to Inbox' in screen(26)[1] and 'فشل نشر' in screen(26)[1]
 assert 'Inbox · 5' in screen(27)[1]
+assert complete_rows(31) > complete_rows(1), (complete_rows(1), complete_rows(31))
+assert 'home_row_compact_priority' in screen(31)[0]
+assert 'Build completed' in screen(32)[1]
+assert bounds(element(32, 'home_footer'))[3] < bounds(element(32, 'home_bottom_nav'))[1]
+assert 'channel_card_copy' not in screen(5)[0] and 'reader_copy' in screen(4)[0]
+assert bounds(element(5, 'detail_notification_list'))[3] <= bounds(element(5, 'detail_composer_container'))[1]
+assert 'Identity' in screen(7)[1] and 'Subscription' in screen(13)[1]
+for index in (13, 33):
+    assert bounds(element(index, 'channel_options_unsubscribe'))[3] < bounds(element(index, 'channel_options_actions'))[1]
+    assert bounds(element(index, 'channel_options_scroll'))[3] <= bounds(element(index, 'channel_options_actions'))[1]
 assert 'Test alert' in screen(16)[1] and 'Test alert' not in screen(10)[1]
 assert 'فشل نشر' in screen(10)[1]
-for index in (10, 16, 17, 19, 28, 29, 30):
+for index in (10, 16, 17, 19, 28, 29, 30, 34, 35):
     check_actions(index)
     _, text, nodes = screen(index)
     controls = {n.get('resource-id', '').split('/')[-1] for n in nodes

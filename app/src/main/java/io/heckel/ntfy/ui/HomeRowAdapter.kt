@@ -33,6 +33,9 @@ internal class HomeMessageViews(root: View) {
     private val unread = root.findViewById<View>(R.id.home_row_unread)
     private val priority = root.findViewById<TextView>(R.id.home_row_priority)
     private val timestamp = root.findViewById<TextView>(R.id.home_row_timestamp)
+    private val compactTime = root.findViewById<TextView>(R.id.home_row_compact_time)
+    private val compactPriority = root.findViewById<TextView>(R.id.home_row_compact_priority)
+    private val footer = root.findViewById<View>(R.id.home_row_footer)
     private val title = root.findViewById<TextView>(R.id.home_row_title)
     private val body = root.findViewById<TextView>(R.id.home_row_body)
 
@@ -57,15 +60,27 @@ internal class HomeMessageViews(root: View) {
         priority.text = context.getString(R.string.exec_priority_level_format, Design.priorityLabel(context, n.priority), n.priority)
         priority.setTextColor(if (n.isArchived) Design.textSecondary(context) else Design.priorityColor(context, n.priority))
         timestamp.text = if (pinned || n.isArchived) Design.formatTimestamp(context, n.timestamp) else Design.formatClock(context, n.timestamp)
+        val compact = item.compact && !pinned && !n.isArchived && context.resources.configuration.fontScale <= 1.25f
+        icon.isVisible = !compact
+        footer.isVisible = !compact
+        compactTime.isVisible = compact
+        compactPriority.isVisible = compact
+        if (compact) {
+            compactTime.text = timestamp.text
+            compactPriority.text = context.getString(R.string.settings_customization_priority_number, n.priority)
+            compactPriority.contentDescription = priority.text
+            compactPriority.setTextColor(priority.currentTextColor)
+        }
         val message = MessagePreview.present(n.title, decodeMessage(n), item.channelName, item.topic, n.priority)
         title.typeface = ResourcesCompat.getFont(context, if (n.isRead) R.font.inter_medium else R.font.inter_semibold)
         title.textSize = if (pinned) 19f else 16f
+        title.maxLines = if (compact) Int.MAX_VALUE else 2
         title.text = message.title?.let { MessagePreview.strip(it) }
         title.isVisible = !title.text.isNullOrBlank()
         body.text = message.displayPreview
         body.isVisible = body.text.isNotBlank()
         alignMessageDetails(title, body, message)
-        body.maxLines = if (pinned) 3 else if (item.compact) 1 else 2
+        body.maxLines = if (pinned) 3 else if (compact) 1 else 2
     }
 }
 

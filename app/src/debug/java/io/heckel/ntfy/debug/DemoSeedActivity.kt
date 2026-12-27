@@ -7,6 +7,7 @@ import io.heckel.ntfy.app.Application
 import io.heckel.ntfy.db.Notification
 import io.heckel.ntfy.db.Repository
 import io.heckel.ntfy.db.Subscription
+import io.heckel.ntfy.msg.NotificationService
 import io.heckel.ntfy.ui.BehaviorSettingsActivity
 import io.heckel.ntfy.ui.DetailActivity
 import io.heckel.ntfy.ui.FullScreenAlertActivity
@@ -31,6 +32,21 @@ class DemoSeedActivity : Activity() {
         val repository = (application as Application).repository
         CoroutineScope(Dispatchers.IO).launch {
             seed(repository)
+            if (screen == "long-alert") {
+                repository.addNotification(notification(
+                    id = "demo-mixed-long-alert", subscriptionId = ID_LONG,
+                    timestamp = System.currentTimeMillis() / 1000,
+                    title = "تعذّر نشر الإصدار 3.7",
+                    message = """
+                        **الخدمة:** api-gateway
+                        **الفرع:** feat/checkout-3.7
+                        **العنوان:** 192.0.2.14:443
+                        **الخطأ:** 503 (Service unavailable)
+                        **التفاصيل:** توقّف النشر بعد ثلاث محاولات. ما زال الإصدار السابق يعمل على خادم الإنتاج.
+                        **آخر فحص:** 12:45 UTC
+                    """.trimIndent(), priority = 5, tags = "rotating_light"
+                ))
+            }
             withContext(Dispatchers.Main) {
                 startTarget(screen, topic)
                 finish()
@@ -41,6 +57,8 @@ class DemoSeedActivity : Activity() {
     private fun startTarget(screen: String, topic: String) {
         val intent = when (screen) {
             SCREEN_BEHAVIOR -> Intent(this, BehaviorSettingsActivity::class.java)
+            "long-alert" -> Intent(this, FullScreenAlertActivity::class.java)
+                .putExtra(NotificationService.EXTRA_NOTIFICATION_ID, "demo-mixed-long-alert")
             SCREEN_ALERT, "alert-ar" -> Intent(this, FullScreenAlertActivity::class.java)
                 .putExtra(FullScreenAlertActivity.EXTRA_TEST, true)
                 .putExtra(FullScreenAlertActivity.EXTRA_TEST_ARABIC, screen == "alert-ar")

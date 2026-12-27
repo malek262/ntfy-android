@@ -121,6 +121,9 @@ class ChannelOptionsSheet : BottomSheetDialogFragment() {
         autoClearOptions = view.findViewById(R.id.channel_options_auto_clear)
         alertModeOptions = view.findViewById(R.id.channel_options_alert_mode)
         topicView = view.findViewById(R.id.channel_options_topic)
+        listOf(R.id.channel_identity_heading, R.id.channel_behavior_heading, R.id.channel_subscription_heading).forEach {
+            ViewCompat.setAccessibilityHeading(view.findViewById(it), true)
+        }
 
         displayNameField.background = inputBackground(requireContext())
         view.findViewById<View>(R.id.channel_options_cancel).setOnClickListener { dismissAllowingStateLoss() }

@@ -191,20 +191,6 @@
                 android:clickable="true"
                 android:focusable="true" />
 
-            <ImageButton
-                android:id="@+id/channel_card_copy"
-                android:layout_width="48dp"
-                android:layout_height="48dp"
-                android:layout_marginStart="8dp"
-                android:background="@drawable/channel_bg_button"
-                android:padding="12dp"
-                android:scaleType="fitCenter"
-                android:src="@drawable/ic_content_copy_white_24dp"
-                android:contentDescription="@string/exec_channel_card_copy_description"
-                app:tint="@color/exec_text_primary"
-                android:clickable="true"
-                android:focusable="true" />
-
             <TextView
                 android:id="@+id/channel_card_snooze"
                 android:layout_width="0dp"

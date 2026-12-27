@@ -58,7 +58,12 @@
                 android:orientation="vertical"
                 android:paddingStart="20dp"
                 android:paddingEnd="20dp"
-                android:paddingBottom="16dp">
+                android:paddingBottom="24dp">
+
+                <TextView
+                    android:id="@+id/channel_identity_heading"
+                    style="@style/ChannelOptionsHeading"
+                    android:text="@string/channel_options_identity" />
 
                 <!-- Display name -->
                 <TextView
@@ -147,7 +152,10 @@
                         android:textSize="14sp" />
                 </LinearLayout>
 
-                <!-- Auto-clear override -->
+                <TextView
+                    android:id="@+id/channel_behavior_heading"
+                    style="@style/ChannelOptionsHeading"
+                    android:text="@string/channel_options_behavior" />
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -207,6 +215,10 @@
                     android:layout_marginTop="20dp"
                     android:background="@color/exec_border" />
 
+                <TextView
+                    android:id="@+id/channel_subscription_heading"
+                    style="@style/ChannelOptionsHeading"
+                    android:text="@string/channel_options_subscription" />
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"

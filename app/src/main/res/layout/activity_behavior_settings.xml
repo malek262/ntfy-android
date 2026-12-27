@@ -69,7 +69,7 @@
                 android:paddingStart="16dp"
                 android:paddingEnd="16dp"
                 android:paddingTop="4dp"
-                android:paddingBottom="16dp" />
+                android:paddingBottom="24dp" />
         </ScrollView>
 
         <View

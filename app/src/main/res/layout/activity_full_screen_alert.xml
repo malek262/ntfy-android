@@ -6,23 +6,28 @@
     android:layout_height="match_parent"
     android:background="@drawable/alert_surface_emergency">
 
-    <TextView
-        android:id="@+id/alert_kind"
-        android:layout_width="wrap_content"
+    <LinearLayout
+        android:id="@+id/alert_header"
+        android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:drawableStart="@drawable/alert_kind_marker"
-        android:drawablePadding="10dp"
-        android:drawableTint="@color/exec_priority_urgent"
-        android:fontFamily="@font/inter_semibold"
         android:gravity="center"
-        android:minHeight="48dp"
-        android:paddingHorizontal="16dp"
-        android:layout_marginTop="8dp"
-        android:textColor="@color/exec_text_primary"
-        android:textSize="14sp"
+        android:orientation="horizontal"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent" />
+        app:layout_constraintTop_toTopOf="parent">
+        <TextView
+            android:id="@+id/alert_kind"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:drawablePadding="10dp"
+            android:fontFamily="@font/inter_semibold"
+            android:gravity="center"
+            android:minHeight="48dp"
+            android:paddingHorizontal="16dp"
+            android:textSize="14sp"
+            app:drawableStartCompat="@drawable/alert_kind_marker"
+            app:drawableTint="@color/exec_priority_urgent" />
+    </LinearLayout>
 
     <androidx.core.widget.NestedScrollView
         android:id="@+id/alert_scroll"
@@ -34,7 +39,7 @@
         app:layout_constraintBottom_toTopOf="@id/alert_actions"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/alert_kind">
+        app:layout_constraintTop_toBottomOf="@id/alert_header">
         <LinearLayout
             android:id="@+id/alert_content"
             android:layout_width="match_parent"

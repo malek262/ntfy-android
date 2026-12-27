@@ -118,7 +118,6 @@ class DetailActivity : AppCompatActivity(), NotificationFragment.NotificationSet
     private var historyLoaded = false
     private var historyLimit = HISTORY_PAGE_SIZE
     private var cardPrefsSignature = 0
-    private var listSystemBottom: Int = 0
 
     // Action mode stuff
     private var actionMode: ActionMode? = null
@@ -326,15 +325,6 @@ class DetailActivity : AppCompatActivity(), NotificationFragment.NotificationSet
         mainList.layoutManager = androidx.recyclerview.widget.LinearLayoutManager(this)
         mainList.adapter = adapter
         
-        // Apply window insets to ensure content is not covered by navigation bar
-        mainList.clipToPadding = false
-        ViewCompat.setOnApplyWindowInsetsListener(mainList) { _, insets ->
-            val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            listSystemBottom = systemBars.bottom
-            applyComposerPadding()
-            insets
-        }
-
         setupChannelHeader()
 
         // Active tab: unacknowledged notifications, newest first
@@ -614,14 +604,12 @@ class DetailActivity : AppCompatActivity(), NotificationFragment.NotificationSet
             ColorStateList.valueOf(ContextCompat.getColor(this, R.color.exec_on_accent_strong))
     }
 
-    // The list never ends under the composer: bottom padding = composer height + 24dp, so the
-    // end-of-list line scrolls clear of the bar and its scrim.
+    // The list is already constrained above the composer. Only the floating action overlaps it.
     private fun applyComposerPadding() {
         if (!this::mainList.isInitialized || !this::composerContainer.isInitialized) {
             return
         }
-        val composerHeight = if (composerContainer.isVisible) composerContainer.height else 0
-        val bottom = composerHeight + Design.dp(this, 24) + listSystemBottom
+        val bottom = Design.dp(this, if (fab.isVisible) 88 else 24)
         if (mainList.paddingBottom != bottom) {
             mainList.updatePadding(bottom = bottom)
         }
@@ -647,12 +635,6 @@ class DetailActivity : AppCompatActivity(), NotificationFragment.NotificationSet
         messageBarPublishButton = messageBar.findViewById(R.id.message_bar_publish_button)
         messageBarExpandButton = messageBar.findViewById(R.id.message_bar_expand_button)
         styleMessageBar()
-
-        composerContainer.addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom ->
-            if (bottom - top != oldBottom - oldTop) {
-                applyComposerPadding()
-            }
-        }
 
         // Handle window insets for navigation bar and keyboard
         val contentLayout = findViewById<View>(R.id.detail_content_layout)

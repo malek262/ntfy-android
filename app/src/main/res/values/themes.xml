@@ -139,6 +139,15 @@
         <item name="backgroundTint">@color/exec_surface</item>
     </style>
 
+    <style name="ChannelOptionsHeading">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginTop">20dp</item>
+        <item name="android:textColor">@color/exec_text_primary</item>
+        <item name="android:textSize">17sp</item>
+        <item name="android:fontFamily">@font/inter_semibold</item>
+    </style>
+
     <!-- Full-screen alert takeover -->
     <style name="ExecAlertTheme" parent="AppTheme">
         <item name="android:windowBackground">@drawable/alert_surface_emergency</item>

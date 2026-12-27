@@ -4,12 +4,14 @@ import android.animation.Animator
 import android.animation.ObjectAnimator
 import android.app.KeyguardManager
 import android.content.Intent
+import android.content.res.ColorStateList
 import android.os.Build
 import android.os.Bundle
-import android.content.res.ColorStateList
 import android.view.View
+import android.view.ViewGroup
 import android.view.WindowManager
 import android.view.animation.DecelerateInterpolator
+import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
@@ -20,6 +22,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.core.view.isVisible
 import androidx.core.view.updatePadding
 import androidx.core.view.updateLayoutParams
+import androidx.core.widget.TextViewCompat
 import androidx.lifecycle.lifecycleScope
 import io.heckel.ntfy.R
 import io.heckel.ntfy.db.Notification
@@ -194,7 +197,7 @@ class FullScreenAlertActivity : AppCompatActivity() {
         })
         val signal = if (previewMode) Design.warning(this) else Design.priorityUrgentBorder(this)
         kind.setTextColor(signal)
-        kind.compoundDrawableTintList = ColorStateList.valueOf(signal)
+        TextViewCompat.setCompoundDrawableTintList(kind, ColorStateList.valueOf(signal))
         ViewCompat.setAccessibilityPaneTitle(findViewById(R.id.alert_root), kind.text)
         channelName.text = name
         channelName.contentDescription = getString(R.string.alert_source, source)
@@ -301,9 +304,27 @@ class FullScreenAlertActivity : AppCompatActivity() {
 
     private fun sizeBell() {
         val config = resources.configuration
-        val size = (config.screenHeightDp * 0.21f / config.fontScale.coerceAtLeast(1f)).toInt().coerceIn(62, 168)
+        val compact = config.fontScale > 1.4f || config.screenHeightDp < 540
+        val size = if (compact) 64 else (config.screenHeightDp * 0.21f).toInt().coerceIn(96, 168)
         val block = findViewById<android.widget.FrameLayout>(R.id.alert_bell_block)
-        findViewById<View>(R.id.alert_aura).updateLayoutParams { height = Design.dp(this@FullScreenAlertActivity, size + 16) }
+        val aura = findViewById<AlertSignalView>(R.id.alert_aura)
+        if (compact) {
+            // Put the bell beside the alert type to leave the viewport for the message.
+            (aura.parent as ViewGroup).removeView(aura)
+            val header = findViewById<LinearLayout>(R.id.alert_header)
+            header.addView(aura, 0, LinearLayout.LayoutParams(Design.dp(this, 78), Design.dp(this, 74)))
+            findViewById<TextView>(R.id.alert_kind).setCompoundDrawablesRelative(null, null, null, null)
+            findViewById<View>(R.id.alert_kind).updatePadding(left = Design.dp(this, 6), right = Design.dp(this, 6))
+            listOf(channelName, titleView, message, metaTime).forEach { label ->
+                label.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+                    topMargin = Design.dp(this@FullScreenAlertActivity, 6)
+                    marginStart = Design.dp(this@FullScreenAlertActivity, 16)
+                    marginEnd = marginStart
+                }
+            }
+        } else {
+            aura.updateLayoutParams { height = Design.dp(this@FullScreenAlertActivity, size + 16) }
+        }
         block.layoutParams = block.layoutParams.apply {
             width = Design.dp(this@FullScreenAlertActivity, size)
             height = width
