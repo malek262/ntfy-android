@@ -3,7 +3,6 @@ package io.heckel.ntfy.ui
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.drawable.GradientDrawable
-import android.graphics.drawable.LayerDrawable
 import android.graphics.drawable.RippleDrawable
 import androidx.core.content.ContextCompat
 import io.heckel.ntfy.R
@@ -75,20 +74,10 @@ object HomeShapes {
     fun groupBackground(context: Context): GradientDrawable =
         rounded(context, 12, Design.surfaceLow(context))
 
-    /**
-     * Pinned urgent card: `exec_surface_high` with the `exec_urgent_tint` overlay on top. The
-     * overlay is an opaque 12%-red-over-surface-high token, so stacking it keeps the base colour
-     * in one place without a saturated red block.
-     */
-    fun pinnedCardBackground(context: Context): LayerDrawable {
-        val base = rounded(context, 12, Design.surfaceHigh(context))
-        val overlay = rounded(
-            context,
-            12,
-            ContextCompat.getColor(context, R.color.exec_urgent_tint)
-        )
-        return LayerDrawable(arrayOf(base, overlay))
-    }
+    fun urgentCardBackground(context: Context): GradientDrawable = rounded(
+        context, 12, ContextCompat.getColor(context, R.color.exec_urgent_surface),
+        ContextCompat.getColor(context, R.color.exec_urgent_outline)
+    )
 
     /**
      * The one priority badge component: 8dp radius, 12% tint of the priority role plus a 1dp

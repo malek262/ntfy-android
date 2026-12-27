@@ -12,7 +12,6 @@ import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
-import android.graphics.drawable.LayerDrawable
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
@@ -308,7 +307,6 @@ class DetailAdapter(
             val compact = repository.getCardDensity() == Repository.CARD_DENSITY_COMPACT
             val urgent = activeTab && notification.priority >= PRIORITY_MAX
 
-            // Card chrome: 12dp radius; urgent rows get the surface-high + urgent tint treatment
             rootView.background = cardBackground(context, selected.contains(notification.id), urgent)
             val padding = Design.dp(context, if (compact) 10 else 12)
             contentView.setPadding(padding, padding, padding, padding)
@@ -321,7 +319,11 @@ class DetailAdapter(
             accentView.layoutParams = accentView.layoutParams.apply {
                 width = Design.dp(context, 4)
             }
-            accentView.background = bar(if (activeTab) Design.priorityColor(context, notification.priority) else Design.border(context))
+            accentView.background = bar(when {
+                urgent -> ContextCompat.getColor(context, R.color.exec_urgent_rail)
+                activeTab -> Design.priorityColor(context, notification.priority)
+                else -> Design.border(context)
+            })
             historyStatus.isVisible = !activeTab
             historyStatus.setText(if (notification.isAcknowledged) R.string.channel_acknowledged else R.string.channel_archived)
 
@@ -429,26 +431,11 @@ class DetailAdapter(
             pillsView.visibility = if (tags.isNotEmpty()) View.VISIBLE else View.GONE
         }
 
-        // 12dp radius; urgent rows use surface-high plus the 12% red tint overlay
         private fun cardBackground(context: Context, isSelected: Boolean, urgent: Boolean): Drawable {
-            val base = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = Design.dp(context, 12).toFloat()
-                setColor(if (urgent) Design.surfaceHigh(context) else Design.surface(context))
-                setStroke(
-                    if (isSelected) selectedStrokeWidth(context) else Design.dp(context, 1),
-                    if (isSelected) Design.accentBright(context) else Design.border(context)
-                )
-            }
-            if (!urgent) {
-                return base
-            }
-            val overlay = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = Design.dp(context, 12).toFloat()
-                setColor(ContextCompat.getColor(context, R.color.exec_urgent_tint))
-            }
-            return LayerDrawable(arrayOf(base, overlay))
+            val card = if (urgent) HomeShapes.urgentCardBackground(context)
+                else HomeShapes.rounded(context, 12, Design.surface(context), Design.border(context))
+            if (isSelected) card.setStroke(selectedStrokeWidth(context), Design.accentBright(context))
+            return card
         }
 
         private fun nestedBoxBackground(context: Context): GradientDrawable =

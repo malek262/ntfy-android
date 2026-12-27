@@ -33,9 +33,10 @@
     <string name="channel_options_identity">Identity</string>
     <string name="channel_options_behavior">Notifications</string>
     <string name="channel_options_subscription">Subscription</string>
-    <string name="channel_options_display_name_label">Display name</string>
+    <string name="channel_edit_display_name">Edit channel name</string>
+    <string name="channel_options_display_name_label">Display name (optional)</string>
     <string name="channel_options_display_name_hint">e.g. Production alerts</string>
-    <string name="channel_options_display_name_helper">Use a short name to recognize this channel in your inbox and alerts.</string>
+    <string name="channel_options_display_name_helper">Only on this device. The topic ID stays the same.</string>
     <string name="channel_options_accent_label">Channel color</string>
     <string name="channel_options_accent_default">Default</string>
     <string name="channel_options_auto_clear_label">After reading</string>

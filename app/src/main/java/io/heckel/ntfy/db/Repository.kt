@@ -95,6 +95,12 @@ class Repository(private val sharedPrefs: SharedPreferences, database: Database)
         subscriptionDao.update(subscription)
     }
 
+    @WorkerThread
+    fun updateChannelOptions(subscription: Subscription): Boolean = subscriptionDao.updateChannelOptions(
+        subscription.id, subscription.displayName, subscription.accentColor,
+        subscription.autoClearOverride, subscription.alertModeOverride
+    ) == 1
+
     fun updateSubscriptionIcon(subscriptionId: Long, icon: String?) {
         subscriptionDao.updateSubscriptionIcon(subscriptionId, icon)
     }

@@ -435,6 +435,9 @@ class DetailActivity : AppCompatActivity(), NotificationFragment.NotificationSet
         searchClearButton = findViewById(R.id.detail_channel_search_clear)
 
         channelTitleView.text = subscriptionDisplayName
+        findViewById<View>(R.id.detail_channel_rename).setOnClickListener {
+            ChannelOptionsSheet.show(supportFragmentManager, subscriptionId, editName = true)
+        }
 
         // Segmented container: nested surface, 1dp border, fully rounded; the two segments are
         // 48dp tall, so every peer of the track is a real 48dp touch target
@@ -1121,18 +1124,17 @@ class DetailActivity : AppCompatActivity(), NotificationFragment.NotificationSet
         dialog.show()
     }
 
-    /**
-     * The channel options sheet confirmed its destructive "Unsubscribe". The screen owns the side
-     * effects: the subscription is removed, the messenger topic is dropped for the app's own
-     * server, and the activity closes instead of staying open on a deleted channel.
-     */
     override fun onChannelOptionsSaved(subscription: Subscription) {
         subscriptionDisplayName = displayName(appBaseUrl, subscription)
+        if (subscription.dedicatedChannels) {
+            NotificationService(this).createSubscriptionNotificationChannels(subscription)
+        }
         adapter.channelName = subscriptionDisplayName
         adapter.notifyDataSetChanged()
         updateTitle(subscriptionDisplayName)
     }
 
+    // The options sheet has already confirmed removal. Drop the server subscription and close.
     override fun onChannelOptionsUnsubscribe(subscription: Subscription) {
         Log.d(TAG, "Unsubscribing from ${topicShortUrl(subscription.baseUrl, subscription.topic)} (channel options)")
         GlobalScope.launch(Dispatchers.IO) {

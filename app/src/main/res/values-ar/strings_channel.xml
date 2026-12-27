@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="channel_edit_display_name">تعديل اسم القناة</string>
+    <string name="channel_options_display_name_label">اسم العرض (اختياري)</string>
+    <string name="channel_options_display_name_hint">مثلاً: تنبيهات الخادم</string>
+    <string name="channel_options_display_name_helper">يظهر الاسم على هذا الجهاز فقط. يبقى معرّف القناة كما هو.</string>
+    <string name="channel_options_identity">هوية القناة</string>
+    <string name="channel_options_save">حفظ</string>
+    <string name="channel_options_cancel">إلغاء</string>
+</resources>

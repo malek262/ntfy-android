@@ -26,6 +26,9 @@
     <color name="exec_accent_on_container">#4EDEA3</color>
     <color name="exec_accent_dim">#003828</color>
 
+    <!-- Android applies this accent to the monochrome notification icon. -->
+    <color name="notification_icon_accent">#E5761C</color>
+
     <!-- Semantic priority accents -->
     <color name="exec_priority_urgent">#FF8585</color>
     <color name="exec_priority_urgent_container">#93000A</color>
@@ -67,8 +70,10 @@
     <color name="exec_white">#FFFFFF</color>
     <!-- 12% emerald over exec_surface_high, for quiet accent tiles -->
     <color name="exec_accent_tint">#253B34</color>
-    <!-- 12% urgent red over exec_surface_high, for the pinned urgent card -->
-    <color name="exec_urgent_tint">#3A2726</color>
+    <!-- Active P5 cards: deep red surface, scarlet rail and a quieter outline. -->
+    <color name="exec_urgent_surface">#5A1119</color>
+    <color name="exec_urgent_rail">#FF434C</color>
+    <color name="exec_urgent_outline">#982732</color>
     <!-- 30% urgent red over exec_surface_high, for tonal destructive icon buttons -->
     <color name="exec_error_tint">#5E2928</color>
 </resources>

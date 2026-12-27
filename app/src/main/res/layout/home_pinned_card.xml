@@ -9,7 +9,7 @@
     android:layout_height="wrap_content"
     android:layout_marginTop="12dp"
     android:clickable="true"
-    android:clipChildren="false"
+    android:clipToOutline="true"
     android:focusable="true"
     android:visibility="gone">
 
@@ -90,6 +90,6 @@
         android:layout_width="4dp"
         android:layout_height="match_parent"
         android:layout_gravity="start"
-        android:background="@color/exec_priority_urgent" />
+        android:background="@color/exec_urgent_rail" />
 
 </FrameLayout>

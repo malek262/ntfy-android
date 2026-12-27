@@ -254,7 +254,7 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
 
         // Pinned urgent card
         pinnedCard = findViewById(R.id.home_pinned_card)
-        pinnedCard.background = HomeShapes.pinnedCardBackground(this)
+        pinnedCard.background = HomeShapes.urgentCardBackground(this)
         pinnedCard.foreground = HomeShapes.ripple(this, 12)
         pinnedViews = HomeMessageViews(pinnedCard)
         if (resources.configuration.fontScale > 1.2f || resources.configuration.screenWidthDp < 360) {
@@ -870,7 +870,7 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
         newFragment.show(supportFragmentManager, AddFragment.TAG)
     }
 
-    override fun onSubscribe(topic: String, baseUrl: String, instant: Boolean) {
+    override fun onSubscribe(topic: String, baseUrl: String, instant: Boolean, localName: String?) {
         Log.d(TAG, "Adding subscription ${topicShortUrl(baseUrl, topic)} (instant = $instant)")
 
         // Add subscription to database
@@ -888,7 +888,7 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
             icon = null,
             upAppId = null,
             upConnectorToken = null,
-            displayName = null,
+            displayName = localName,
             accentColor = null,
             autoClearOverride = AUTO_CLEAR_USE_GLOBAL,
             alertModeOverride = ALERT_MODE_USE_GLOBAL,

@@ -395,8 +395,7 @@ class DetailSettingsActivity : AppCompatActivity() {
             pref?.dialogMessage = getString(R.string.detail_settings_appearance_display_name_message, topicShortUrl(subscription.baseUrl, subscription.topic))
             pref?.preferenceDataStore = object : PreferenceDataStore() {
                 override fun putString(key: String?, value: String?) {
-                    val displayName = if (value != "") value else null
-                    val newSubscription = subscription.copy(displayName = displayName)
+                    val newSubscription = subscription.copy(displayName = localDisplayName(value))
                     save(newSubscription)
                     // Update activity title
                     activity?.runOnUiThread {

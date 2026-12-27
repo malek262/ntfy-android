@@ -66,14 +66,11 @@ fun subscriptionTopicShortUrl(subscription: Subscription) : String {
     return topicShortUrl(subscription.baseUrl, subscription.topic)
 }
 
-fun displayName(appBaseUrl: String?, subscription: Subscription) : String {
-    if (subscription.displayName != null) {
-        return subscription.displayName
-    } else if (appBaseUrl == subscription.baseUrl) {
-        return subscription.topic
-    }
-    return subscriptionTopicShortUrl(subscription)
-}
+fun localDisplayName(value: CharSequence?): String? = value?.toString()?.trim()?.ifBlank { null }
+
+fun displayName(appBaseUrl: String?, subscription: Subscription): String =
+    localDisplayName(subscription.displayName)
+        ?: if (appBaseUrl == subscription.baseUrl) subscription.topic else subscriptionTopicShortUrl(subscription)
 
 fun shortUrl(url: String) = url
     .replace("http://", "")
@@ -219,24 +216,25 @@ fun decodeBytesMessage(notification: Notification): ByteArray {
     }
 }
 
-/**
- * See above; prepend emojis to title if the title is non-empty.
- * Otherwise, they are prepended to the message.
- */
-fun formatTitle(appBaseUrl: String?, subscription: Subscription, notification: Notification): String {
-    return if (notification.title != "") {
-        formatTitle(notification)
-    } else {
-        displayName(appBaseUrl, subscription)
-    }
+/** Show the local name once, keeping a distinct sender title and its emoji intact. */
+data class NotificationHeading(val title: String, val channel: String?)
+
+fun notificationHeading(appBaseUrl: String?, subscription: Subscription, notification: Notification): NotificationHeading {
+    val title = notification.title.trim()
+    if (title.isEmpty()) return NotificationHeading(displayName(appBaseUrl, subscription), null)
+    val alias = localDisplayName(subscription.displayName)
+    val repeatsSource = alias != null && (title == alias || title == subscription.topic ||
+        title == subscriptionTopicShortUrl(subscription) || title == topicUrl(subscription.baseUrl, subscription.topic))
+    val label = if (alias != null && repeatsSource) alias else notification.title
+    return NotificationHeading(formatTitle(notification, label), alias?.takeUnless { repeatsSource })
 }
 
-fun formatTitle(notification: Notification): String {
+private fun formatTitle(notification: Notification, label: String): String {
     val emojis = toEmojis(splitTags(notification.tags))
     return if (emojis.isEmpty()) {
-        notification.title
+        label
     } else {
-        emojis.joinToString("") + " " + notification.title
+        emojis.joinToString("") + " " + label
     }
 }
 

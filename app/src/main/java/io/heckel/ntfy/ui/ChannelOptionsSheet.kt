@@ -28,9 +28,11 @@ import android.widget.TextView
 import androidx.appcompat.widget.AppCompatRadioButton
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
+import androidx.core.view.doOnLayout
 import androidx.core.view.isVisible
 import androidx.core.widget.doAfterTextChanged
 import io.heckel.ntfy.util.displayName
+import io.heckel.ntfy.util.localDisplayName
 import androidx.core.view.WindowInsetsCompat
 import androidx.fragment.app.FragmentManager
 import androidx.lifecycle.lifecycleScope
@@ -126,8 +128,12 @@ class ChannelOptionsSheet : BottomSheetDialogFragment() {
         }
 
         displayNameField.background = inputBackground(requireContext())
+        displayNameField.isEnabled = false
         view.findViewById<View>(R.id.channel_options_cancel).setOnClickListener { dismissAllowingStateLoss() }
-        view.findViewById<View>(R.id.channel_options_save).setOnClickListener { save() }
+        view.findViewById<View>(R.id.channel_options_save).apply {
+            isEnabled = false
+            setOnClickListener { save() }
+        }
         view.findViewById<View>(R.id.channel_options_reset).setOnClickListener {
             MaterialAlertDialogBuilder(requireContext())
                 .setTitle(R.string.channel_options_reset_title)
@@ -153,6 +159,7 @@ class ChannelOptionsSheet : BottomSheetDialogFragment() {
         displayNameField.doAfterTextChanged { renderPreview() }
         displayNameField.setOnEditorActionListener { _, actionId, _ ->
             if (actionId == EditorInfo.IME_ACTION_DONE) {
+                ViewCompat.getWindowInsetsController(displayNameField)?.hide(WindowInsetsCompat.Type.ime())
                 displayNameField.clearFocus()
                 true
             } else {
@@ -175,6 +182,15 @@ class ChannelOptionsSheet : BottomSheetDialogFragment() {
             view.findViewById<TextView>(R.id.channel_options_source).text = io.heckel.ntfy.util.subscriptionTopicShortUrl(subscription)
             draft = subscription
             render(subscription)
+            displayNameField.isEnabled = true
+            view.findViewById<View>(R.id.channel_options_save).isEnabled = true
+            if (arguments?.getBoolean(ARG_EDIT_NAME) == true && savedInstanceState == null) {
+                displayNameField.doOnLayout { field ->
+                    field.requestFocus()
+                    displayNameField.selectAll()
+                    ViewCompat.getWindowInsetsController(field)?.show(WindowInsetsCompat.Type.ime())
+                }
+            }
         }
     }
 
@@ -507,13 +523,13 @@ class ChannelOptionsSheet : BottomSheetDialogFragment() {
 
     private fun save() {
         val current = draft ?: return
-        val text = displayNameField.text?.toString()?.trim().orEmpty()
-        val updated = current.copy(displayName = text.ifEmpty { null })
-        draft = updated
+        val updated = current.copy(displayName = localDisplayName(displayNameField.text))
+        val saveButton = requireView().findViewById<View>(R.id.channel_options_save)
+        saveButton.isEnabled = false
         displayNameField.clearFocus()
-        lifecycleScope.launch {
-            withContext(Dispatchers.IO) { repository.updateSubscription(updated) }
-            (activity as? UnsubscribeHost)?.onChannelOptionsSaved(updated)
+        viewLifecycleOwner.lifecycleScope.launch {
+            val saved = withContext(Dispatchers.IO) { repository.updateChannelOptions(updated) }
+            if (saved) (activity as? UnsubscribeHost)?.onChannelOptionsSaved(updated)
             dismissAllowingStateLoss()
         }
     }
@@ -545,13 +561,17 @@ class ChannelOptionsSheet : BottomSheetDialogFragment() {
     companion object {
         const val TAG = "NtfyChannelOptionsSheet"
         private const val ARG_SUBSCRIPTION_ID = "subscriptionId"
+        private const val ARG_EDIT_NAME = "editName"
 
-        fun show(fragmentManager: FragmentManager, subscriptionId: Long) {
+        fun show(fragmentManager: FragmentManager, subscriptionId: Long, editName: Boolean = false) {
             if (fragmentManager.findFragmentByTag(TAG) != null) {
                 return
             }
             val sheet = ChannelOptionsSheet()
-            sheet.arguments = Bundle().apply { putLong(ARG_SUBSCRIPTION_ID, subscriptionId) }
+            sheet.arguments = Bundle().apply {
+                putLong(ARG_SUBSCRIPTION_ID, subscriptionId)
+                putBoolean(ARG_EDIT_NAME, editName)
+            }
             // commitAllowingStateLoss: showing must not crash if the activity already saved state
             fragmentManager.beginTransaction().add(sheet, TAG).commitAllowingStateLoss()
         }

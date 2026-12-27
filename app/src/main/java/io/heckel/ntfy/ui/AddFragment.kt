@@ -44,6 +44,7 @@ class AddFragment : DialogFragment(), TrustedCertificateFragment.TrustedCertific
 
     // Subscribe page
     private lateinit var subscribeTopicText: TextInputEditText
+    private lateinit var subscribeDisplayName: TextInputEditText
     private lateinit var subscribeBaseUrlLayout: TextInputLayout
     private lateinit var subscribeBaseUrlText: AutoCompleteTextView
     private lateinit var subscribeUseAnotherServerCheckbox: CheckBox
@@ -64,7 +65,7 @@ class AddFragment : DialogFragment(), TrustedCertificateFragment.TrustedCertific
     private lateinit var loginErrorTextImage: View
 
     interface SubscribeListener {
-        fun onSubscribe(topic: String, baseUrl: String, instant: Boolean)
+        fun onSubscribe(topic: String, baseUrl: String, instant: Boolean, localName: String?)
     }
 
     override fun onAttach(context: Context) {
@@ -109,6 +110,7 @@ class AddFragment : DialogFragment(), TrustedCertificateFragment.TrustedCertific
 
         // Fields for "subscribe page"
         subscribeTopicText = view.findViewById(R.id.add_dialog_subscribe_topic_text)
+        subscribeDisplayName = view.findViewById(R.id.add_dialog_display_name)
         subscribeBaseUrlLayout = view.findViewById(R.id.add_dialog_subscribe_base_url_layout)
         subscribeBaseUrlLayout.background = view.background
         subscribeBaseUrlLayout.makeEndIconSmaller(resources) // Hack!
@@ -430,7 +432,7 @@ class AddFragment : DialogFragment(), TrustedCertificateFragment.TrustedCertific
             val baseUrl = getBaseUrl()
             val topic = subscribeTopicText.text.toString()
             val instant = !BuildConfig.FIREBASE_AVAILABLE || baseUrl != appBaseUrl || subscribeInstantDeliveryCheckbox.isChecked
-            subscribeListener.onSubscribe(topic, baseUrl, instant)
+            subscribeListener.onSubscribe(topic, baseUrl, instant, localDisplayName(subscribeDisplayName.text))
             dialog?.dismiss()
         }
     }
@@ -476,6 +478,7 @@ class AddFragment : DialogFragment(), TrustedCertificateFragment.TrustedCertific
 
     private fun enableSubscribeView(enable: Boolean) {
         subscribeTopicText.isEnabled = enable
+        subscribeDisplayName.isEnabled = enable
         subscribeBaseUrlText.isEnabled = enable
         subscribeInstantDeliveryCheckbox.isEnabled = enable
         subscribeUseAnotherServerCheckbox.isEnabled = enable

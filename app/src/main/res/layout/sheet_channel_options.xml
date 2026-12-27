@@ -70,6 +70,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="16dp"
+                    android:labelFor="@id/channel_options_display_name"
                     android:fontFamily="@font/inter_medium"
                     android:text="@string/channel_options_display_name_label"
                     android:textColor="@color/exec_text_metadata"
@@ -94,7 +95,8 @@
                     android:singleLine="true"
                     android:imeOptions="actionDone"
                     android:importantForAutofill="no"
-                    android:inputType="text" />
+                    android:textDirection="firstStrong"
+                    android:inputType="textCapSentences" />
 
                 <!-- Helper text: 13sp in the metadata colour, clearly smaller than the 15sp field (L11) -->
                 <TextView

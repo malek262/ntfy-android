@@ -619,6 +619,12 @@ interface SubscriptionDao {
     @Update
     fun update(subscription: Subscription)
 
+    // A message can arrive while the options sheet is open. Never overwrite the polling cursor or topic.
+    @Query("""UPDATE Subscription SET displayName = :displayName, accentColor = :accentColor,
+        autoClearOverride = :autoClear, alertModeOverride = :alertMode WHERE id = :subscriptionId""")
+    fun updateChannelOptions(subscriptionId: Long, displayName: String?, accentColor: String?,
+                             autoClear: Int, alertMode: Int): Int
+
     @Query("UPDATE subscription SET lastNotificationId = :lastNotificationId WHERE id = :subscriptionId")
     fun updateLastNotificationId(subscriptionId: Long, lastNotificationId: String)
 

@@ -92,16 +92,37 @@
 
                 </com.google.android.material.textfield.TextInputLayout>
 
+                <com.google.android.material.textfield.TextInputLayout
+                    android:id="@+id/add_dialog_display_name_layout"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:hint="@string/channel_options_display_name_label"
+                    app:helperText="@string/channel_options_display_name_helper"
+                    app:placeholderText="@string/channel_options_display_name_hint"
+                    app:layout_constraintTop_toBottomOf="@id/add_dialog_subscribe_topic_layout"
+                    app:layout_constraintStart_toStartOf="parent"
+                    app:layout_constraintEnd_toEndOf="parent">
+                    <com.google.android.material.textfield.TextInputEditText
+                        android:id="@+id/add_dialog_display_name"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:importantForAutofill="no"
+                        android:inputType="textCapSentences"
+                        android:singleLine="true"
+                        android:textDirection="firstStrong" />
+                </com.google.android.material.textfield.TextInputLayout>
+
                 <CheckBox
                     android:id="@+id/add_dialog_subscribe_use_another_server_checkbox"
                     android:text="@string/add_dialog_use_another_server"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="-3dp"
-                    android:layout_marginTop="-3dp"
+                    android:layout_marginTop="6dp"
                     app:layout_constraintStart_toStartOf="parent"
                     app:layout_constraintEnd_toEndOf="parent"
-                    app:layout_constraintTop_toBottomOf="@id/add_dialog_subscribe_topic_layout"/>
+                    app:layout_constraintTop_toBottomOf="@id/add_dialog_display_name_layout"/>
 
                 <TextView
                     android:id="@+id/add_dialog_subscribe_use_another_server_description"

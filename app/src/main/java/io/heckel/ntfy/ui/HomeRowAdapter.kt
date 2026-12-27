@@ -14,6 +14,7 @@ import androidx.recyclerview.widget.RecyclerView
 import io.heckel.ntfy.R
 import io.heckel.ntfy.db.Notification
 import io.heckel.ntfy.util.MessagePreview
+import io.heckel.ntfy.util.PRIORITY_MAX
 import io.heckel.ntfy.util.decodeMessage
 
 internal fun bindChannelMark(view: TextView, name: String, accent: String?) {
@@ -102,6 +103,10 @@ class HomeRowAdapter(
         private val divider = itemView.findViewById<View>(R.id.home_row_divider)
 
         fun bind(item: HomeFeedItem, isLast: Boolean) {
+            // P5 messages after the pinned one still need the same urgent surface.
+            val urgent = !item.notification.isArchived && item.notification.priority >= PRIORITY_MAX
+            content.setBackgroundColor(ContextCompat.getColor(content.context,
+                if (urgent) R.color.exec_urgent_surface else android.R.color.transparent))
             val vertical = Design.dp(content.context, if (item.compact) 6 else 12)
             content.updatePadding(top = vertical, bottom = vertical)
             views.bind(item, pinned = false)

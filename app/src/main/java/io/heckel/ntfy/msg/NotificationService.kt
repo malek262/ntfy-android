@@ -81,11 +81,11 @@ class NotificationService(val context: Context) {
     }
 
     private fun subscriptionGroupName(subscription: Subscription): String {
-        return subscription.displayName ?: subscriptionTopicShortUrl(subscription)
+        return localDisplayName(subscription.displayName) ?: subscriptionTopicShortUrl(subscription)
     }
 
     private fun displayInternal(subscription: Subscription, notification: Notification, update: Boolean = false) {
-        val title = formatTitle(appBaseUrl, subscription, notification)
+        val heading = notificationHeading(appBaseUrl, subscription, notification)
         val groupId = if (subscription.dedicatedChannels) subscriptionGroupId(subscription) else DEFAULT_GROUP
         val channelId = toChannelId(groupId, notification.priority)
         val insistent = notification.priority == PRIORITY_MAX &&
@@ -93,7 +93,8 @@ class NotificationService(val context: Context) {
         val builder = NotificationCompat.Builder(context, channelId)
             .setSmallIcon(R.drawable.ic_notification)
             .setColor(Colors.notificationIcon(context))
-            .setContentTitle(title)
+            .setContentTitle(heading.title)
+            .setSubText(heading.channel)
             .setWhen(notification.timestamp * 1000) // Set timestamp (convert seconds to millis)
             .setShowWhen(true)
             .setOnlyAlertOnce(true) // Do not vibrate or play sound if already showing (updates!)

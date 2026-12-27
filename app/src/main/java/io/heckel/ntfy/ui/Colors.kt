@@ -18,7 +18,7 @@ class Colors {
         }
 
         fun notificationIcon(context: Context): Int {
-            return MaterialColors.getColor(context, R.attr.colorPrimary, Color.GREEN)
+            return ContextCompat.getColor(context, R.color.notification_icon_accent)
         }
 
         fun linkColor(context: Context): Int {
