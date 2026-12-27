@@ -255,6 +255,7 @@ class MainActivity : AppCompatActivity(), AddFragment.SubscribeListener, Notific
         // Pinned urgent card
         pinnedCard = findViewById(R.id.home_pinned_card)
         pinnedCard.background = HomeShapes.urgentCardBackground(this)
+        pinnedCard.clipToOutline = true
         pinnedCard.foreground = HomeShapes.ripple(this, 12)
         pinnedViews = HomeMessageViews(pinnedCard)
         if (resources.configuration.fontScale > 1.2f || resources.configuration.screenWidthDp < 360) {

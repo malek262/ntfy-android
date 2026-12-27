@@ -289,6 +289,7 @@ class DetailAdapter(
         private val historyStatus = itemView.findViewById<TextView>(R.id.channel_history_status)
 
         init {
+            rootView.clipToOutline = true
             val config = itemView.resources.configuration
             if (config.fontScale > 1.25f || config.screenWidthDp < 350) {
                 (quickActionsView as LinearLayout).orientation = LinearLayout.VERTICAL
